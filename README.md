@@ -9,7 +9,7 @@
   <a href="https://github.com/JustBeanie/tonewatch/pkgs/container/tonewatch"><img alt="Docker image: amd64 and arm64" src="https://img.shields.io/badge/docker-amd64%20%7C%20arm64-2563eb?logo=docker&logoColor=white"></a>
   <a href="https://github.com/JustBeanie/ha-tonewatch"><img alt="Home Assistant integration" src="https://img.shields.io/badge/Home%20Assistant-integration-41bdf5?logo=homeassistant&logoColor=white"></a>
   <a href="LICENSE"><img alt="Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-35465f"></a>
-  <a href="CONTRIBUTING.md#using-ai-tools"><img alt="cortisol: low" src=".github/low-cortisol.svg"></a>
+  <a href="CHILL.md"><img alt="cortisol: low" src="https://img.shields.io/badge/cortisol-low-6B8F71?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTQgMjFjLS42LTYgMi4yLTExLjYgOS0xNC41IDMtMS4zIDUuOC0xLjYgNy0xLjUuNCA0LjgtMS4yIDkuNi01IDEyLjQtMi43IDItNiAyLjYtOC42IDIuMUw0IDIxem0yLjItMi4zYzIuNi0zLjggNi02LjcgMTAuMy04LjgtNC42IDEuMy04LjQgNC4zLTEwLjMgOC44eiIvPjwvc3ZnPg%3D%3D"></a>
 </p>
 
 <p align="center">
