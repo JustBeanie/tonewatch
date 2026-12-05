@@ -6,7 +6,7 @@ after it is recorded.
 ## AR-001 — Windows token-file ACL verification
 
 - Recorded: 2026-09-11
-- Expires: 2026-11-30
+- Expires: 2027-03-03
 - Owner: ToneWatch maintainers
 - Risk: Windows does not expose POSIX mode bits, and the application does not
   yet call a native owner-only ACL API for the token file.
@@ -17,7 +17,7 @@ after it is recorded.
 ## AR-002 — Zeroconf metadata disclosure
 
 - Recorded: 2026-09-11
-- Expires: 2026-11-30
+- Expires: 2027-03-03
 - Owner: ToneWatch maintainers
 - Risk: The optional Zeroconf responder exposes limited service metadata to the
   local network; this is not an authentication or bearer-token disclosure.
@@ -28,7 +28,7 @@ after it is recorded.
 ## AR-003 - DNS rebinding TOCTOU window
 
 - Recorded: 2026-09-11
-- Expires: 2026-11-30
+- Expires: 2027-03-03
 - Owner: ToneWatch maintainers
 - Risk: A DNS answer can change between Python validation and FFmpeg's socket
   connect; option (a) preserves the hostname so HTTP Host, HTTPS SNI, and
@@ -41,7 +41,7 @@ after it is recorded.
 ## AR-004 - Windows TLS custom-CA behavior
 
 - Recorded: 2026-09-11
-- Expires: 2026-11-30
+- Expires: 2027-03-03
 - Owner: ToneWatch maintainers
 - Risk: The Windows PyAV 18.1.0 / libavformat 62.12 Schannel backend ignores
   FFmpeg's `ca_file` option and validates certificates only through the Windows
@@ -56,7 +56,7 @@ after it is recorded.
 ## AR-005 - Deployment TLS and HSTS
 
 - Recorded: 2026-09-11
-- Expires: 2026-11-30
+- Expires: 2027-03-03
 - Owner: ToneWatch maintainers
 - Risk: ToneWatch is a plain-HTTP local service and does not emit
   `Strict-Transport-Security`; TLS termination and HSTS are deployment concerns
