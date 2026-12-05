@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.4](https://github.com/JustBeanie/tonewatch/compare/v0.6.3...v0.6.4) (2026-12-05)
+
+
+### Bug Fixes
+
+* **security:** patch amqtt, PyAV, tar, cross-spawn and libzstd advisories ([#31](https://github.com/JustBeanie/tonewatch/issues/31)) ([e1d8843](https://github.com/JustBeanie/tonewatch/commit/e1d8843464e4d8f76a9169c35d0e9fc8f186378d))
+
 ## [0.6.3](https://github.com/JustBeanie/tonewatch/compare/v0.6.2...v0.6.3) (2026-11-17)
 
 
