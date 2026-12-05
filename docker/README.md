@@ -20,7 +20,7 @@ ToneWatch's runtime packages:
 
 ```text
 apt-get install --only-upgrade --no-install-recommends -y \
-  gzip libpcre2-8-0 libsqlite3-0 perl-base
+  apt gzip libpcre2-8-0 libsqlite3-0 libssl3t64 libzstd1 perl-base zlib1g
 ```
 
 This closes fixed Debian security updates that may land in `trixie-security`
