@@ -14,13 +14,14 @@ the `/opt/venv` copy at about 218 MB, the Python base at about 48 MB, and the
 APT runtime packages at about 9.5 MB. The removed packaging tools are in the
 Python base layer; the CI size log is authoritative for the final byte count.
 
-The runtime stage explicitly upgrades the four packages currently flagged by
+The runtime stage explicitly upgrades the packages flagged by
 Trivy in the pinned Debian base image, in the same APT layer before installing
 ToneWatch's runtime packages:
 
 ```text
 apt-get install --only-upgrade --no-install-recommends -y \
-  apt gzip libpcre2-8-0 libsqlite3-0 libssl3t64 libzstd1 perl-base zlib1g
+  apt gzip libc-bin libc6 libpcre2-8-0 libsqlite3-0 libssl3t64 libzstd1 login.defs \
+  passwd perl-base zlib1g
 ```
 
 This closes fixed Debian security updates that may land in `trixie-security`
