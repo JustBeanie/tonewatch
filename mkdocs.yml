@@ -25,4 +25,5 @@ nav:
       - Agencies: guide/agencies.md
       - Administration: guide/admin.md
       - Meshtastic: guide/meshtastic.md
+      - Notify phones with Apprise: guide/apprise.md
   - Home Assistant: guide/home-assistant.md

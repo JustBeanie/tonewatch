@@ -7,7 +7,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field, TypeAdapter, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
 from tonewatch.alerts.meshtastic import render_message, render_untruncated
 from tonewatch.api.audit import is_secret_key
@@ -228,6 +228,13 @@ async def delete_toneset(request: Request, item_id: str) -> Any:
 
 
 def _crud(path: str, kind: str, model: Any) -> None:
+    # Unions carry no model config; hide inputs so errors never echo restored secrets.
+    adapter: TypeAdapter[Any] = (
+        TypeAdapter(model)
+        if isinstance(model, type) and issubclass(model, BaseModel)
+        else TypeAdapter(model, config=ConfigDict(hide_input_in_errors=True))
+    )
+
     @router.get(path, dependencies=[Depends(authenticated)])
     async def list_items(request: Request) -> list[Any]:
         values = []
@@ -255,7 +262,7 @@ def _crud(path: str, kind: str, model: Any) -> None:
     @router.post(path, dependencies=[Depends(config_write)], status_code=201)
     async def create_item(request: Request, payload: dict[str, Any] = Body(...)) -> Any:
         try:
-            item = TypeAdapter(model).validate_python(payload)
+            item = adapter.validate_python(payload)
         except ValidationError as exc:
             raise HTTPException(422, str(exc)) from None
         if (
@@ -319,7 +326,7 @@ def _crud(path: str, kind: str, model: Any) -> None:
             ):
                 raise HTTPException(422, "redacted placeholder has no stored value")
         try:
-            item = TypeAdapter(model).validate_python(payload)
+            item = adapter.validate_python(payload)
         except ValidationError as exc:
             raise HTTPException(422, str(exc)) from None
         if (

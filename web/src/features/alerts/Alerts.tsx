@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { request } from "../../api/client";
+import { AppriseFields, appriseBody, initialApprise, type AppriseForm } from "./AppriseFields";
 import { MeshtasticFields } from "./MeshtasticFields";
 import {
     errorText,
@@ -8,12 +9,19 @@ import {
     useMeshtasticPreview,
 } from "./useMeshtasticPreview";
 
-export type Target = { id: string; name?: string; type: string; secret_set?: boolean };
+export type Target = {
+    id: string;
+    name?: string;
+    type: string;
+    secret_set?: boolean;
+    url_secrets?: string[] | string;
+};
 export function Alerts() {
     const [items, setItems] = useState<Target[]>([]);
     const [type, setType] = useState("mqtt");
     const [name, setName] = useState("");
     const [mesh, setMesh] = useState<MeshForm>(initialMesh);
+    const [apprise, setApprise] = useState<AppriseForm>(initialApprise);
     const [secret, setSecret] = useState("");
     const [url, setUrl] = useState("");
     const [error, setError] = useState("");
@@ -29,6 +37,9 @@ export function Alerts() {
     function updateMesh<K extends keyof MeshForm>(key: K, value: MeshForm[K]) {
         setMesh((current) => ({ ...current, [key]: value }));
         setPreviewDirty(true);
+    }
+    function updateApprise<K extends keyof AppriseForm>(key: K, value: AppriseForm[K]) {
+        setApprise((current) => ({ ...current, [key]: value }));
     }
     async function sendTest(id: string) {
         try {
@@ -61,11 +72,13 @@ export function Alerts() {
                       password: mesh.password || null,
                       timezone: mesh.timezone || null,
                   }
-                : type === "webhook"
-                  ? { ...base, url, secret: secret || undefined }
-                  : type === "mqtt"
-                    ? { ...base, broker: "localhost", password: secret || undefined }
-                    : { ...base, command: ["/usr/bin/true"] };
+                : type === "apprise"
+                  ? { ...base, ...appriseBody(apprise) }
+                  : type === "webhook"
+                    ? { ...base, url, secret: secret || undefined }
+                    : type === "mqtt"
+                      ? { ...base, broker: "localhost", password: secret || undefined }
+                      : { ...base, command: ["/usr/bin/true"] };
         try {
             await request("alert-targets", {
                 method: "POST",
@@ -93,6 +106,13 @@ export function Alerts() {
                         <span>
                             {" "}
                             — {item.secret_set ? "secret set" : "no secret"}; secrets are
+                            write-only.
+                        </span>
+                    )}
+                    {item.type === "apprise" && (
+                        <span>
+                            {" "}
+                            — {item.url_secrets ? "URLs set (hidden)" : "no URLs"}; URLs are
                             write-only.
                         </span>
                     )}
@@ -133,6 +153,7 @@ export function Alerts() {
                         <option value="webhook">webhook</option>
                         <option value="script">script</option>
                         <option value="meshtastic">meshtastic</option>
+                        <option value="apprise">apprise</option>
                     </select>
                 </label>
                 {type === "webhook" && (
@@ -159,6 +180,7 @@ export function Alerts() {
                         />
                     </label>
                 )}
+                {type === "apprise" && <AppriseFields form={apprise} update={updateApprise} />}
                 {type === "meshtastic" && (
                     <MeshtasticFields
                         mesh={mesh}
