@@ -64,11 +64,23 @@ Steps:
 9. Follow [ADR 0009](decisions/0009-addon-mode.md)'s device-mapping decision:
    verify the exposed ALSA input is selectable and capture a real page. Do not
    treat PulseAudio visibility as verified unless the add-on mapping provides it.
+10. Enable live streaming for one source. In the ToneWatch integration, open
+    **Media → ToneWatch → Live feeds** and play it on a browser and on a media
+    player, then run the `tonewatch.play_live` action against a speaker. Stop each
+    player and confirm the ToneWatch live listener count drops back to zero.
+    Inspect the entity states and the HA log for any `?t=` signed URL or token.
+11. Give an agency coordinates and trigger a page for it. Confirm one
+    `geo_location` entity appears on the HA map at the agency's location with a
+    distance from home, that a second concurrent call gets its own entity, and
+    that each entity disappears when its call ends and after reloading the
+    integration.
 
 Expected results: the add-on starts, ingress loads the UI, Supervisor discovery
 works, MQTT credentials are rotated without disclosure, discovery and the M11
 integration find the device, recordings appear in Media → tonewatch, hot backup
-does not stop monitoring, the mapped audio input captures a page, and the
+does not stop monitoring, the mapped audio input captures a page, live feeds play through HA without
+leaking the signed URL and release their listener, `geo_location` entities
+track active calls only, and the
 hardening contract is visible in the add-on inspection output. These results are
 `PENDING-HIL` until run on a real Home Assistant host.
 
@@ -118,6 +130,36 @@ Steps:
 Expected results: the sensor reports healthy while frames arrive, changes to the
 documented unavailable or unhealthy state after the bounded threshold, and
 returns to healthy after input resumes without repeated transition spam.
+
+Result: [ ]
+
+## Archive round trip
+
+Run this against at least one real backend before each release: an S3 bucket
+(AWS, Cloudflare R2, Backblaze B2 or a LAN MinIO) or a WebDAV server (Nextcloud
+or a NAS). Use a test bucket or folder with no real recordings.
+
+Steps:
+
+1. Add the target in **Archive targets** with `retention: copy` and press
+   **Test connection**; confirm it succeeds and leaves no probe object behind.
+2. Replay a short test recording so one call finishes. After the CAD window,
+   confirm the job reaches `done` on the health page and in the delivery log.
+3. In the bucket or folder, confirm the recording and its `.json` sidecar are
+   under the expected path, the sidecar validates against
+   `docs/schemas/tonewatch-call-1.schema.json`, and its `sha256` matches
+   `sha256sum` of the downloaded recording.
+4. Stop ToneWatch while a second call's upload is running, start it again, and
+   confirm the job finishes with no duplicate objects.
+5. Switch the target to `retention: offload`, finish one more call, and confirm
+   the local file is removed only after the job is `done`, and that the
+   recording still plays in the UI through the archive.
+6. Run **Backfill** for the test date range; confirm the preview count matches
+   and that no call is uploaded twice.
+
+Expected results: test connection, upload, verify, resume, offload and
+backfill all behave as documented, and no credential appears in the UI, logs,
+export or support bundle.
 
 Result: [ ]
 

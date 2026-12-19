@@ -78,3 +78,36 @@ after it is recorded.
 - Mitigation: Glob patterns come from repository configuration, never from
   users. The OSV-Scanner ignore in `.github/osv-scanner.toml` cites this entry
   and expires with it; recheck for a `braces` or `micromatch` fix before then.
+
+## AR-007 - Apprise DNS answer can change after the destination check
+
+- Recorded: 2026-12-18
+- Expires: 2027-03-18
+- Owner: ToneWatch maintainers
+- Risk: Apprise opens its own connections through `requests`, so ToneWatch
+  cannot pin the address it validated. A DNS server that changes its answer
+  between `check_destination` and the send could steer a self-hosted Apprise
+  service (ntfy, Gotify, Matrix, JSON, SMTP) to an address the policy refuses.
+- Scope: Apprise targets whose URL names a self-hosted server; fixed vendor
+  endpoints are not resolved by name from the URL.
+- Mitigation: Every resolved candidate must pass the policy, redirects are off,
+  the window is a single notification, and `docs/guide/apprise.md` tells users
+  to point Apprise only at DNS they trust. Recheck for a supported way to pin the
+  connection, such as a transport hook in Apprise, before this expires.
+
+## AR-008 - Add-on USB and /media write access
+
+- Recorded: 2026-12-18
+- Expires: 2027-03-18
+- Owner: ToneWatch maintainers
+- Risk: The Home Assistant add-on declares `usb: true`, which exposes every USB
+  device to the container, and maps `/media` read-write, which is wider than the
+  `/media/tonewatch` folder it uses.
+- Scope: Home Assistant add-on installs only.
+- Mitigation: RTL-SDR dongles are opened through libusb and their device path
+  changes when they are replugged, so a fixed `devices` list breaks them; the
+  Supervisor cannot map a single `/media` subfolder. The add-on declares no
+  `privileged`, `full_access`, `host_network`, `hassio_api`, or
+  `homeassistant_api`, and publishes no host port. Revisit when the Supervisor
+  supports narrower USB or media grants, and add the manifest privilege test
+  (ADDON-01 in `s6-ha-review.md`).

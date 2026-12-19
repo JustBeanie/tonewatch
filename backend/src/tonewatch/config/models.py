@@ -39,7 +39,8 @@ def _deduplicate_events(value: list[AlertEvent]) -> list[AlertEvent]:
 class FrozenModel(BaseModel):
     """Base for strict immutable configuration objects."""
 
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    # Routes restore stored secrets before validating, so an error must never echo input.
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
 
 
 class ToneSpec(FrozenModel):

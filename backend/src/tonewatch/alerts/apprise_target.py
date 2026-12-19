@@ -15,6 +15,7 @@ from collections import OrderedDict, deque
 from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import apprise
@@ -39,6 +40,9 @@ PHASE_LABELS = {
 }
 _DELIVERED_KEYS = 512
 _CLOUD_MODE_SCHEMES = frozenset({"ntfy", "ntfys"})
+# Plugin modes that talk to the vendor's hosted service; None means the plugin has no
+# self-hosted mode at all.
+_VENDOR_MODES = frozenset({None, "cloud", "official"})
 
 
 # Apprise and the HTTP stack it alone brings in log request paths and service responses,
@@ -169,13 +173,27 @@ def message_for_service(
 
 
 def _fixed_endpoint(plugin: Any, scheme: str) -> bool:
+    """Return whether the plugin can only reach its vendor's constant HTTPS endpoint."""
     if scheme in apprise_policy.FIXED_ENDPOINT_SCHEMES:
         return True
-    if scheme in _CLOUD_MODE_SCHEMES and getattr(plugin, "mode", None) == "cloud":
-        return True
+    mode = getattr(plugin, "mode", None)
+    mode_name = None if mode is None else str(mode).casefold()
+    if scheme in _CLOUD_MODE_SCHEMES:
+        return mode_name == "cloud"
+    if scheme in apprise_policy.DEFAULT_SCHEMES:
+        return False
     endpoint = getattr(type(plugin), "notify_url", None)
-    return scheme not in apprise_policy.DEFAULT_SCHEMES and (
-        isinstance(endpoint, str) and endpoint.startswith("https://")
+    if not isinstance(endpoint, str):
+        return False
+    parts = urlsplit(endpoint)
+    # A templated host (``https://{host}/...``), a per-instance URL, or a self-hosted
+    # mode means the URL chooses the server, so its host goes through the policy.
+    return (
+        parts.scheme == "https"
+        and bool(parts.netloc)
+        and "{" not in parts.netloc
+        and getattr(plugin, "notify_url", endpoint) == endpoint
+        and mode_name in _VENDOR_MODES
     )
 
 

@@ -30,7 +30,14 @@ export function MapCanvas({
         if (!root.current) return;
         const instance = L.map(root.current, { zoomControl: true }).setView([39, -105], 5);
         map.current = instance;
-        if (tileUrl) L.tileLayer(tileUrl, { attribution: attribution ?? "" }).addTo(instance);
+        // The API sends Cross-Origin-Embedder-Policy: require-corp, so cross-origin tiles
+        // must load in CORS mode; a plain no-cors image would be blocked without CORP.
+        if (tileUrl) {
+            L.tileLayer(tileUrl, {
+                attribution: attribution ?? "",
+                crossOrigin: "anonymous",
+            }).addTo(instance);
+        }
         if (onClick) instance.on("click", (event) => onClick(event.latlng.lat, event.latlng.lng));
         return () => {
             instance.remove();

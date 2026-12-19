@@ -23,3 +23,10 @@ targets opt in by adding it to `phases`; CAD type and address are sent to the
 mesh only when the configured template explicitly uses `{cad_type}` or
 `{cad_address}`. Home Assistant discovery exposes those two fields as event
 attributes on the call entity.
+
+Home Assistant stores entity attributes in its recorder history, so an address
+that reaches an event attribute (through MQTT discovery or the ToneWatch
+integration's `call_enriched` event) follows the recorder's `purge_keep_days`,
+not the ToneWatch call retention. To keep addresses out of Home Assistant
+history, leave `call_enriched` off the MQTT target's events, or exclude the
+ToneWatch event entities from the recorder.

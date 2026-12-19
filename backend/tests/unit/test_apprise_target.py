@@ -323,6 +323,34 @@ async def test_apprise_fixed_vendor_endpoints_skip_dns_and_unresolvable_hosts_fa
         )
 
 
+@pytest.mark.asyncio
+async def test_apprise_opt_in_plugins_with_url_chosen_hosts_are_checked() -> None:
+    """A vendor plugin whose URL picks the server must not skip the SSRF policy."""
+
+    def refuse(*_args: object, **_kwargs: object) -> list[tuple[Any, ...]]:
+        raise AssertionError
+
+    for url, scheme in (
+        # The endpoint template is https://{host}/..., so the URL host is contacted.
+        ("infobip://key@169.254.169.254/15551234567", "infobip"),
+        # Self-hosted and private modes of plugins that also have a vendor endpoint.
+        ("notica://169.254.169.254/token", "notica"),
+        ("notifico://169.254.169.254/1234/abcdefg", "notifico"),
+        ("revolt://169.254.169.254/bottoken/channel", "revolt"),
+    ):
+        with pytest.raises(UnsafeURL, match="blocked"):
+            await check_destination(_plugin(url), scheme, allow_private=True, resolver=refuse)
+
+    # The vendor-hosted modes of those plugins and constant endpoints still skip DNS.
+    for url, scheme in (
+        ("notica://token", "notica"),
+        ("notifico://1234/abcdefg", "notifico"),
+        ("revolt://bottoken/channel", "revolt"),
+        ("signl4://secret", "signl4"),
+    ):
+        await check_destination(_plugin(url), scheme, allow_private=False, resolver=refuse)
+
+
 def test_apprise_disallowed_scheme_rejected_unless_opted_in() -> None:
     with pytest.raises(ValidationError, match="not allowed by default") as caught:
         target(url_secrets=[f"json://hooks.example.test/{TOKEN}"])
