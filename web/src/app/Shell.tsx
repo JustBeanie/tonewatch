@@ -24,6 +24,7 @@ export function Shell() {
                             ["/spectrum", "Spectrum"],
                             ["/sources", "Sources"],
                             ["/alerts", "Alerts"],
+                            ["/alerts/routing", "Alert routing"],
                             ["/settings", "Settings"],
                             ["/settings/cad-feeds", "CAD feeds"],
                             ["/cad/unmatched-agencies", "Unmatched CAD agencies"],

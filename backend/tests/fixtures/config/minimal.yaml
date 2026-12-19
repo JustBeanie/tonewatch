@@ -1,0 +1,13 @@
+# One tone set that pages one webhook with the default events.
+tone_sets:
+  - id: station-1
+    name: Station 1
+    sequence:
+      - freq_hz: 1000
+        min_s: 1
+    alert_targets: [hook]
+alert_targets:
+  - type: webhook
+    id: hook
+    name: Hook
+    url: https://hooks.example.test/page

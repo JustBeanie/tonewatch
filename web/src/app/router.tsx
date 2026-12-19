@@ -10,6 +10,7 @@ import { DiscoveredTones } from "../features/discovered/DiscoveredTones";
 import { Spectrum } from "../features/spectrum/Spectrum";
 import { Sources } from "../features/sources/Sources";
 import { Alerts } from "../features/alerts/Alerts";
+import { Routing } from "../features/alerts/Routing";
 import { Settings } from "../features/settings/Settings";
 import { Analyze } from "../features/analyze/Analyze";
 import { Agencies } from "../features/agencies/Agencies";
@@ -117,6 +118,7 @@ export function Router() {
                     <Route path="/spectrum" element={<Spectrum />} />
                     <Route path="/sources" element={<Sources />} />
                     <Route path="/alerts" element={<Alerts />} />
+                    <Route path="/alerts/routing" element={<Routing />} />
                     <Route path="/settings" element={<Settings />} />
                     <Route path="/settings/cad-feeds" element={<CadFeeds />} />
                     <Route path="/cad/unmatched-agencies" element={<UnmatchedCadAgencies />} />

@@ -26,9 +26,37 @@ class ConfigConflictError(ConfigError):
     """Raised when a write is based on an obsolete configuration revision."""
 
 
+def _ids(items: Any) -> set[str]:
+    return {item["id"] if isinstance(item, dict) else item.id for item in items}
+
+
+def _prune_routing(raw: dict[str, Any]) -> dict[str, Any]:
+    """Drop matrix cells whose tone set, agency or target the change removed."""
+    routing = dict(raw["routing"])
+    if routing.get("matrix"):
+        known = {
+            "tone_set": _ids(raw["tone_sets"]),
+            "agency": _ids(raw["agencies"]),
+            "target": _ids(raw["alert_targets"]),
+        }
+        routing["matrix"] = [
+            cell
+            for cell in routing["matrix"]
+            if all(cell.get(key) is None or cell[key] in ids for key, ids in known.items())
+        ]
+    return routing
+
+
 def replace_config(config: AppConfig, **changes: Any) -> AppConfig:
-    """Return a validated config with only the requested fields replaced."""
-    return AppConfig.model_validate({**config.model_dump(), **changes})
+    """Return a validated config with only the requested fields replaced.
+
+    Removing a tone set, agency or alert target also removes its routing matrix cells;
+    an explicit routing change is validated as submitted.
+    """
+    raw = {**config.model_dump(), **changes}
+    if "routing" not in changes:
+        raw["routing"] = _prune_routing(raw)
+    return AppConfig.model_validate(raw)
 
 
 _PROCESS_LOCKS: dict[str, asyncio.Lock] = {}

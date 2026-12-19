@@ -73,6 +73,45 @@ class RecordingPolicy(FrozenModel):
         return value
 
 
+Weekday = Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+ALL_WEEKDAYS: tuple[Weekday, ...] = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+LocalTime = Annotated[str, StringConstraints(pattern=r"^([01][0-9]|2[0-3]):[0-5][0-9]$")]
+QuietAction = Literal["suppress", "downgrade", "route"]
+RoutePhase = Literal["pre_alert", "final", "enriched"]
+
+
+def _valid_timezone(value: str | None) -> str | None:
+    if value is not None:
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError("timezone must be a valid IANA zone name") from exc
+    return value
+
+
+class QuietWindow(FrozenModel):
+    """A weekly local-time window; an end at or before the start crosses midnight.
+
+    An end equal to the start covers 24 hours from the start.
+    """
+
+    days: list[Weekday] = Field(
+        default_factory=lambda: list(ALL_WEEKDAYS), min_length=1, max_length=7
+    )
+    start: LocalTime
+    end: LocalTime
+    action: QuietAction
+    route_targets: list[Slug] = Field(default_factory=list, max_length=128)
+
+    @model_validator(mode="after")
+    def coherent(self) -> "QuietWindow":
+        if (self.action == "route") != bool(self.route_targets):
+            raise ValueError("route_targets is required for route windows and only for them")
+        if len(set(self.days)) != len(self.days):
+            raise ValueError("quiet window days must be unique")
+        return self
+
+
 class ToneSet(FrozenModel):
     """An ordered tone sequence and its alert policy."""
 
@@ -85,6 +124,10 @@ class ToneSet(FrozenModel):
     enabled: bool = True
     alert_targets: list[Slug] = []
     record: RecordingPolicy = Field(default_factory=RecordingPolicy)
+    quiet_hours: list[QuietWindow] = Field(default_factory=list, max_length=20)
+    timezone: str | None = None
+
+    _timezone = field_validator("timezone")(_valid_timezone)
 
 
 class AgencyLocation(FrozenModel):
@@ -777,6 +820,64 @@ def _validate_admin_alert_references(config: "AppConfig") -> None:
             raise ValueError(f"admin alerts references missing alert target {target_id}")
 
 
+class RoutingCell(FrozenModel):
+    """One matrix cell: which phases a tone set (or every tone set of an agency) sends a target."""
+
+    tone_set: Slug | None = None
+    agency: Slug | None = None
+    target: Slug
+    phases: list[RoutePhase] = Field(default_factory=list, max_length=3)
+
+    @model_validator(mode="after")
+    def one_row(self) -> "RoutingCell":
+        if (self.tone_set is None) == (self.agency is None):
+            raise ValueError("a routing cell needs exactly one of tone_set or agency")
+        if len(set(self.phases)) != len(self.phases):
+            raise ValueError("routing cell phases must be unique")
+        return self
+
+
+class RoutingConfig(FrozenModel):
+    """Alert routing; a missing matrix keeps each tone set's alert_targets list in charge."""
+
+    timezone: str | None = None
+    matrix: list[RoutingCell] | None = Field(default=None, max_length=10_000)
+
+    _timezone = field_validator("timezone")(_valid_timezone)
+
+    @model_validator(mode="after")
+    def unique_cells(self) -> "RoutingConfig":
+        seen: set[tuple[str | None, str | None, str]] = set()
+        for cell in self.matrix or []:
+            key = (cell.tone_set, cell.agency, cell.target)
+            if key in seen:
+                row = cell.tone_set or cell.agency
+                raise ValueError(f"duplicate routing cell for {row} and {cell.target}")
+            seen.add(key)
+        return self
+
+
+def _validate_routing_references(config: "AppConfig") -> None:
+    """Ensure matrix cells and route windows only name configured objects."""
+    tone_ids = {item.id for item in config.tone_sets}
+    agency_ids = {item.id for item in config.agencies}
+    target_ids = {item.id for item in config.alert_targets}
+    for cell in config.routing.matrix or []:
+        if cell.tone_set is not None and cell.tone_set not in tone_ids:
+            raise ValueError(f"routing matrix references missing tone set {cell.tone_set}")
+        if cell.agency is not None and cell.agency not in agency_ids:
+            raise ValueError(f"routing matrix references missing agency {cell.agency}")
+        if cell.target not in target_ids:
+            raise ValueError(f"routing matrix references missing alert target {cell.target}")
+    for toneset in config.tone_sets:
+        for window in toneset.quiet_hours:
+            for ref_id in window.route_targets:
+                if ref_id not in target_ids:
+                    raise ValueError(
+                        f"tone set {toneset.id} quiet hours route to missing alert target {ref_id}"
+                    )
+
+
 class AppConfig(FrozenModel):
     """Complete configuration with reference integrity checks."""
 
@@ -794,6 +895,7 @@ class AppConfig(FrozenModel):
     admin_alerts: AdminAlertsConfig = Field(default_factory=AdminAlertsConfig)
     drill: DrillConfig = Field(default_factory=DrillConfig)
     archive_targets: list[ArchiveTarget] = Field(default_factory=list, max_length=32)
+    routing: RoutingConfig = Field(default_factory=RoutingConfig)
 
     @model_validator(mode="after")
     def references_and_unique_ids(self) -> "AppConfig":
@@ -817,6 +919,7 @@ class AppConfig(FrozenModel):
         agency_ids = {item.id for item in self.agencies}
         _validate_admin_alert_references(self)
         _validate_archive_references(self)
+        _validate_routing_references(self)
         for toneset in self.tone_sets:
             if toneset.agency_id is not None and toneset.agency_id not in agency_ids:
                 raise ValueError(
