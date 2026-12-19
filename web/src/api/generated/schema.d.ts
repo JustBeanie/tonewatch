@@ -995,6 +995,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/routing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Routing
+         * @description Return the routing matrix, the matrix in effect, and the grid's rows and columns.
+         */
+        get: operations["get_routing_api_routing_get"];
+        /**
+         * Put Routing
+         * @description Replace the routing matrix; a null matrix returns to each tone set's target list.
+         */
+        put: operations["put_routing_api_routing_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sources": {
         parameters: {
             query?: never;
@@ -1119,6 +1143,26 @@ export interface paths {
         post?: never;
         /** Delete Toneset */
         delete: operations["delete_toneset_api_tonesets__item_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tonesets/{item_id}/quiet-hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Quiet Hours
+         * @description Replace one tone set's quiet hours and timezone, keeping its place in the list.
+         */
+        put: operations["put_quiet_hours_api_tonesets__item_id__quiet_hours_put"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1412,6 +1456,7 @@ export interface components {
             drill?: components["schemas"]["DrillConfig"];
             live_stream?: components["schemas"]["LiveStreamConfig"];
             map?: components["schemas"]["MapConfig"];
+            routing?: components["schemas"]["RoutingConfig"];
             /** Sources */
             sources?: (components["schemas"]["SoundcardSource"] | components["schemas"]["StreamSource"] | components["schemas"]["RtlSdrSource"] | components["schemas"]["FileSource"])[];
             /** Tone Sets */
@@ -2107,6 +2152,37 @@ export interface components {
             };
         };
         /**
+         * QuietHoursUpdate
+         * @description The quiet hours of one tone set.
+         */
+        QuietHoursUpdate: {
+            /** Quiet Hours */
+            quiet_hours?: components["schemas"]["QuietWindow"][];
+            /** Timezone */
+            timezone?: string | null;
+        };
+        /**
+         * QuietWindow
+         * @description A weekly local-time window; an end at or before the start crosses midnight.
+         *
+         *     An end equal to the start covers 24 hours from the start.
+         */
+        QuietWindow: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "suppress" | "downgrade" | "route";
+            /** Days */
+            days?: ("mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun")[];
+            /** End */
+            end: string;
+            /** Route Targets */
+            route_targets?: string[];
+            /** Start */
+            start: string;
+        };
+        /**
          * RecordingPolicy
          * @description Recording retention and output policy.
          */
@@ -2162,8 +2238,34 @@ export interface components {
             draft: {
                 [key: string]: unknown;
             };
+            /** Routing At */
+            routing_at?: string | null;
             /** Uploads */
             uploads?: string[] | null;
+        };
+        /**
+         * RoutingCell
+         * @description One matrix cell: which phases a tone set (or every tone set of an agency) sends a target.
+         */
+        RoutingCell: {
+            /** Agency */
+            agency?: string | null;
+            /** Phases */
+            phases?: ("pre_alert" | "final" | "enriched")[];
+            /** Target */
+            target: string;
+            /** Tone Set */
+            tone_set?: string | null;
+        };
+        /**
+         * RoutingConfig
+         * @description Alert routing; a missing matrix keeps each tone set's alert_targets list in charge.
+         */
+        RoutingConfig: {
+            /** Matrix */
+            matrix?: components["schemas"]["RoutingCell"][] | null;
+            /** Timezone */
+            timezone?: string | null;
         };
         /** RtlSdrSource */
         RtlSdrSource: {
@@ -2540,9 +2642,13 @@ export interface components {
             max_gap_s: number;
             /** Name */
             name: string;
+            /** Quiet Hours */
+            quiet_hours?: components["schemas"]["QuietWindow"][];
             record?: components["schemas"]["RecordingPolicy"];
             /** Sequence */
             sequence: components["schemas"]["ToneSpec"][];
+            /** Timezone */
+            timezone?: string | null;
         };
         /**
          * ToneSpec
@@ -4672,6 +4778,59 @@ export interface operations {
             };
         };
     };
+    get_routing_api_routing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    put_routing_api_routing_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoutingConfig"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_items_api_sources_get: {
         parameters: {
             query?: never;
@@ -5093,6 +5252,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_quiet_hours_api_tonesets__item_id__quiet_hours_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuietHoursUpdate"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

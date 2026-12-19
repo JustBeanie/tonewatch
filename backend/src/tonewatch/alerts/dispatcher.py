@@ -20,6 +20,7 @@ from tonewatch.alerts.ha_discovery import HADiscovery
 from tonewatch.alerts.meshtastic import MeshtasticSender
 from tonewatch.alerts.mqtt import MqttPublisher
 from tonewatch.alerts.phases import ALERT_METRIC_PHASES
+from tonewatch.alerts.routing import Delivery, plan
 from tonewatch.alerts.script import run_script
 from tonewatch.alerts.webhook import WebhookResult, send_webhook
 from tonewatch.config.models import (
@@ -388,7 +389,12 @@ class AlertDispatcher:
             state["test"] = state["test"] or test
             state["drill"] = state.get("drill", False) or drill
             detected_at = None
-        target_ids = self._target_ids(state["tone_sets"])
+        deliveries = plan(
+            self.config,
+            state["tone_sets"],
+            phase,
+            state.get("detected_at") or datetime.now().astimezone(),
+        )
         payload = self._payload(
             call_id,
             phase,
@@ -418,8 +424,12 @@ class AlertDispatcher:
                     "received_at": incident.get("received_at"),
                 }
             )
-        await self._fan_out(call_id, phase, target_ids, payload, state)
+        await self._fan_out(call_id, phase, deliveries, payload, state)
         if isinstance(event, CallClosed):
+            # Flush coalescing pre-alerts first so their mesh state is pruned with the call.
+            pending = [task for key, task in self._coalescing.items() if key[0] == call_id]
+            if pending:
+                await asyncio.gather(*pending, return_exceptions=True)
             self._mesh_sent = {key for key in self._mesh_sent if key[0] != call_id}
             if state.get("recording_path") is None:
                 self._calls.pop(call_id, None)
@@ -432,15 +442,19 @@ class AlertDispatcher:
         self,
         call_id: UUID,
         phase: str,
-        target_ids: set[str],
+        deliveries: dict[str, Delivery],
         payload: dict[str, object],
         state: dict[str, Any],
     ) -> None:
-        local_audio_path = (
+        recording_path = (
             state.get("recording_path") if isinstance(state.get("recording_path"), str) else None
         )
         immediate: list[Awaitable[None]] = []
-        for target_id in target_ids:
+        for target_id, delivery in deliveries.items():
+            downgraded = delivery.mode == "downgrade"
+            # A downgraded alert carries no audio and says so; see the quiet hours docs.
+            target_payload = {**payload, "downgraded": True} if downgraded else payload
+            local_audio_path = None if downgraded else recording_path
             target = next(
                 (item for item in self.config.alert_targets if item.id == target_id), None
             )
@@ -452,7 +466,7 @@ class AlertDispatcher:
                 key = (call_id, target_id)
                 if key not in self._mesh_sent and key not in self._coalescing:
                     task = asyncio.create_task(
-                        self._coalesce_and_dispatch(call_id, target_id),
+                        self._coalesce_and_dispatch(call_id, target_id, downgraded=downgraded),
                         name="tonewatch-meshtastic-coalesce",
                     )
                     self._coalescing[key] = task
@@ -464,16 +478,20 @@ class AlertDispatcher:
 
                     task.add_done_callback(finished_coalescing)
                 elif key in self._mesh_sent:
-                    immediate.append(self._dispatch(target_id, phase, call_id, payload, force=True))
+                    immediate.append(
+                        self._dispatch(target_id, phase, call_id, target_payload, force=True)
+                    )
             else:
                 immediate.append(
                     self._dispatch(
-                        target_id, phase, call_id, payload, local_audio_path=local_audio_path
+                        target_id, phase, call_id, target_payload, local_audio_path=local_audio_path
                     )
                 )
         await asyncio.gather(*immediate, return_exceptions=True)
 
-    async def _coalesce_and_dispatch(self, call_id: UUID, target_id: str) -> None:
+    async def _coalesce_and_dispatch(
+        self, call_id: UUID, target_id: str, *, downgraded: bool = False
+    ) -> None:
         target = next((item for item in self.config.alert_targets if item.id == target_id), None)
         if not isinstance(target, MeshtasticTarget):
             return
@@ -492,6 +510,8 @@ class AlertDispatcher:
             public_base_url=getattr(self.settings, "public_base_url", None),
             tone_set_names=self._tone_set_names(state["tone_sets"]),
         )
+        if downgraded:
+            payload["downgraded"] = True
         self._mesh_sent.add((call_id, target_id))
         await self._dispatch(target_id, "pre_alert", call_id, payload, force=True)
 
@@ -522,14 +542,6 @@ class AlertDispatcher:
             "kind": "/".join(item.kind for item in found),
             "lat": found[0].location.lat,
             "lon": found[0].location.lon,
-        }
-
-    def _target_ids(self, tonesets: list[str]) -> set[str]:
-        return {
-            target_id
-            for toneset in self.config.tone_sets
-            if toneset.id in tonesets
-            for target_id in toneset.alert_targets
         }
 
     @staticmethod

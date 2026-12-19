@@ -1,0 +1,49 @@
+# Several tone sets and every target type, with narrowed event lists.
+agencies:
+  - id: county-fire
+    name: County Fire
+    short_name: CFD
+    kind: fire
+    color: "#cc2200"
+    location: {lat: 40.0, lon: -105.0}
+tone_sets:
+  - id: engine-1
+    name: Engine 1
+    agency_id: county-fire
+    sequence:
+      - {freq_hz: 600, min_s: 1}
+      - {freq_hz: 900, min_s: 3}
+    alert_targets: [phones, mesh, broker]
+  - id: medic-2
+    name: Medic 2
+    agency_id: county-fire
+    sequence:
+      - {freq_hz: 750, min_s: 1}
+    alert_targets: [phones, hook, hook]
+  - id: unrouted
+    name: Unrouted
+    sequence:
+      - {freq_hz: 1500, min_s: 1}
+alert_targets:
+  - type: mqtt
+    id: broker
+    name: Broker
+    host: broker.example.test
+    events: [pre_alert, closed, tone_discovered]
+  - type: meshtastic
+    id: mesh
+    name: Mesh
+    mqtt_target_id: broker
+    gateway_node_id: "!0a1b2c3d"
+    channel_index: 2
+    phases: [pre_alert, call_enriched]
+  - type: apprise
+    id: phones
+    name: Phones
+    url_secrets: ["ntfys://ntfy.example.test/invented-topic"]
+    events: [pre_alert, recording_ready, call_enriched]
+  - type: webhook
+    id: hook
+    name: Hook
+    url: https://hooks.example.test/page
+    events: [recording_ready]

@@ -489,6 +489,9 @@
           "map": {
             "$ref": "#/components/schemas/MapConfig"
           },
+          "routing": {
+            "$ref": "#/components/schemas/RoutingConfig"
+          },
           "sources": {
             "items": {
               "discriminator": {
@@ -1782,6 +1785,93 @@
         "title": "OrphanApply",
         "type": "object"
       },
+      "QuietHoursUpdate": {
+        "additionalProperties": false,
+        "description": "The quiet hours of one tone set.",
+        "properties": {
+          "quiet_hours": {
+            "items": {
+              "$ref": "#/components/schemas/QuietWindow"
+            },
+            "maxItems": 20,
+            "title": "Quiet Hours",
+            "type": "array"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          }
+        },
+        "title": "QuietHoursUpdate",
+        "type": "object"
+      },
+      "QuietWindow": {
+        "additionalProperties": false,
+        "description": "A weekly local-time window; an end at or before the start crosses midnight.\n\nAn end equal to the start covers 24 hours from the start.",
+        "properties": {
+          "action": {
+            "enum": [
+              "suppress",
+              "downgrade",
+              "route"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "days": {
+            "items": {
+              "enum": [
+                "mon",
+                "tue",
+                "wed",
+                "thu",
+                "fri",
+                "sat",
+                "sun"
+              ],
+              "type": "string"
+            },
+            "maxItems": 7,
+            "minItems": 1,
+            "title": "Days",
+            "type": "array"
+          },
+          "end": {
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "title": "End",
+            "type": "string"
+          },
+          "route_targets": {
+            "items": {
+              "minLength": 1,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "type": "string"
+            },
+            "maxItems": 128,
+            "title": "Route Targets",
+            "type": "array"
+          },
+          "start": {
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "action"
+        ],
+        "title": "QuietWindow",
+        "type": "object"
+      },
       "RecordingPolicy": {
         "additionalProperties": false,
         "description": "Recording retention and output policy.",
@@ -1868,6 +1958,18 @@
             "title": "Draft",
             "type": "object"
           },
+          "routing_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Routing At"
+          },
           "uploads": {
             "anyOf": [
               {
@@ -1887,6 +1989,96 @@
           "draft"
         ],
         "title": "ReplayRequest",
+        "type": "object"
+      },
+      "RoutingCell": {
+        "additionalProperties": false,
+        "description": "One matrix cell: which phases a tone set (or every tone set of an agency) sends a target.",
+        "properties": {
+          "agency": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agency"
+          },
+          "phases": {
+            "items": {
+              "enum": [
+                "pre_alert",
+                "final",
+                "enriched"
+              ],
+              "type": "string"
+            },
+            "maxItems": 3,
+            "title": "Phases",
+            "type": "array"
+          },
+          "target": {
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Target",
+            "type": "string"
+          },
+          "tone_set": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tone Set"
+          }
+        },
+        "required": [
+          "target"
+        ],
+        "title": "RoutingCell",
+        "type": "object"
+      },
+      "RoutingConfig": {
+        "additionalProperties": false,
+        "description": "Alert routing; a missing matrix keeps each tone set's alert_targets list in charge.",
+        "properties": {
+          "matrix": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RoutingCell"
+                },
+                "maxItems": 10000,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matrix"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          }
+        },
+        "title": "RoutingConfig",
         "type": "object"
       },
       "RtlSdrSource": {
@@ -2652,6 +2844,14 @@
             "title": "Name",
             "type": "string"
           },
+          "quiet_hours": {
+            "items": {
+              "$ref": "#/components/schemas/QuietWindow"
+            },
+            "maxItems": 20,
+            "title": "Quiet Hours",
+            "type": "array"
+          },
           "record": {
             "$ref": "#/components/schemas/RecordingPolicy"
           },
@@ -2663,6 +2863,17 @@
             "minItems": 1,
             "title": "Sequence",
             "type": "array"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
           }
         },
         "required": [
@@ -5849,6 +6060,64 @@
         ]
       }
     },
+    "/api/routing": {
+      "get": {
+        "description": "Return the routing matrix, the matrix in effect, and the grid's rows and columns.",
+        "operationId": "get_routing_api_routing_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Routing",
+        "tags": [
+          "routing"
+        ]
+      },
+      "put": {
+        "description": "Replace the routing matrix; a null matrix returns to each tone set's target list.",
+        "operationId": "put_routing_api_routing_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoutingConfig"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Routing",
+        "tags": [
+          "routing"
+        ]
+      }
+    },
     "/api/sources": {
       "get": {
         "operationId": "list_items_api_sources_get",
@@ -6457,6 +6726,57 @@
         "summary": "Update Toneset",
         "tags": [
           "configuration"
+        ]
+      }
+    },
+    "/api/tonesets/{item_id}/quiet-hours": {
+      "put": {
+        "description": "Replace one tone set's quiet hours and timezone, keeping its place in the list.",
+        "operationId": "put_quiet_hours_api_tonesets__item_id__quiet_hours_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuietHoursUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Quiet Hours",
+        "tags": [
+          "routing"
         ]
       }
     },

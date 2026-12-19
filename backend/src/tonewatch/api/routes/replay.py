@@ -7,6 +7,7 @@ import os
 import secrets
 import time
 import wave
+from datetime import datetime
 from pathlib import Path
 from typing import Any, cast
 
@@ -17,6 +18,7 @@ from pydantic import BaseModel, Field, ValidationError, model_validator
 from sqlalchemy import select
 
 from tonewatch.__main__ import _read_wav
+from tonewatch.alerts.routing import PHASE_GROUPS, plan
 from tonewatch.api.audit import SecretRestoreError, record_audit, restore_secrets
 from tonewatch.api.deps import authenticated
 from tonewatch.config.models import AppConfig
@@ -43,6 +45,8 @@ class ReplayRequest(BaseModel):
     draft: dict[str, Any]
     calls: ReplayCallsRequest | None = None
     uploads: list[str] | None = None
+    # When the replayed calls would fire, for quiet hours; defaults to now.
+    routing_at: datetime | None = None
 
     @model_validator(mode="after")
     def require_audio_selection(self) -> ReplayRequest:
@@ -67,6 +71,22 @@ def classify_replay(
     else:
         classification = "new_detection"
     return {"id": item_id, "actual": actual, "draft": draft, "classification": classification}
+
+
+def would_fire(config: AppConfig, tone_set_ids: list[str], at: datetime) -> dict[str, Any]:
+    """List the targets each call phase would go to, without sending anything."""
+    return {
+        phase: [
+            {
+                "target": item.target_id,
+                "mode": item.mode,
+                "tone_set": item.tone_set,
+                "reason": item.reason,
+            }
+            for item in plan(config, tone_set_ids, phase, at).values()
+        ]
+        for phase in PHASE_GROUPS
+    }
 
 
 def summarize_replay(items: list[dict[str, Any]]) -> dict[str, int]:
@@ -226,6 +246,9 @@ async def replay(request: Request, body: ReplayRequest) -> dict[str, Any]:
     async with lock:
         try:
             draft, tuning = _draft_config(request.app.state.config, body.draft)
+            routing_at = (
+                body.routing_at.astimezone() if body.routing_at else datetime.now().astimezone()
+            )
             calls = body.calls
             uploads = body.uploads
             items = await _recording_items(request, calls.last_n) if calls else []
@@ -298,6 +321,7 @@ async def replay(request: Request, body: ReplayRequest) -> dict[str, Any]:
                 item["actual"] = item_actual
                 item["recorded"] = None if item_id.startswith("upload-") else actual
                 item["draft"] = detected
+                item["would_fire"] = would_fire(draft, draft_ids, routing_at)
                 output.append(item)
             summary = summarize_replay(output)
             await record_audit(
@@ -312,6 +336,7 @@ async def replay(request: Request, body: ReplayRequest) -> dict[str, Any]:
                 "summary": summary,
                 "audio_seconds": total,
                 "audio_cap_seconds": MAX_AUDIO_SECONDS,
+                "routing_at": routing_at.isoformat(),
                 "limitations": [
                     "Stored call recordings are tone-trimmed voice clips. "
                     "Replaying them checks that the draft doesn't start triggering "

@@ -26,4 +26,5 @@ nav:
       - Administration: guide/admin.md
       - Meshtastic: guide/meshtastic.md
       - Notify phones with Apprise: guide/apprise.md
+      - Quiet hours and alert routing: guide/alert-routing.md
   - Home Assistant: guide/home-assistant.md

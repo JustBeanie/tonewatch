@@ -1,0 +1,19 @@
+# A target that only listens for discovered tones and one disabled target.
+tone_sets:
+  - id: tac-3
+    name: Tac 3
+    sequence:
+      - {freq_hz: 1200, min_s: 0.5}
+      - {freq_hz: 1400, min_s: 0.5}
+    alert_targets: [discovered, paused]
+alert_targets:
+  - type: webhook
+    id: discovered
+    name: Discovered
+    url: https://hooks.example.test/discovered
+    events: [tone_discovered]
+  - type: script
+    id: paused
+    name: Paused
+    executable: notify
+    enabled: false

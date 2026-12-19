@@ -13,6 +13,7 @@ type ReplayItem = {
     draft?: { toneset_id: string; detection_times: number[] }[];
     classification: string;
     reason?: string;
+    would_fire?: Record<string, { target: string; mode: string; reason: string }[]>;
 };
 type ReplayResult = {
     items: ReplayItem[];
@@ -52,6 +53,7 @@ export function Replay() {
     const [error, setError] = useState("");
     const [advanced, setAdvanced] = useState("");
     const [uploading, setUploading] = useState(false);
+    const [routingAt, setRoutingAt] = useState("");
     const fileInput = useRef<HTMLInputElement>(null);
     useEffect(() => {
         void Promise.resolve(request<Config>("config"))
@@ -115,6 +117,7 @@ export function Replay() {
                         draft: selected,
                         ...(useCalls ? { calls: { last_n: lastN } } : {}),
                         uploads: uploads.map((item) => item.id),
+                        ...(routingAt ? { routing_at: new Date(routingAt).toISOString() } : {}),
                     }),
                 }),
             );
@@ -272,6 +275,14 @@ export function Replay() {
                         </button>
                     </p>
                 ))}
+                <label>
+                    Alert time for quiet hours (blank for now)
+                    <input
+                        type="datetime-local"
+                        value={routingAt}
+                        onChange={(event) => setRoutingAt(event.target.value)}
+                    />
+                </label>
                 <button onClick={() => void runReplay()} disabled={!config || uploading}>
                     Run replay
                 </button>
@@ -305,6 +316,7 @@ export function Replay() {
                                 <th>Draft detections</th>
                                 <th>Classification</th>
                                 <th>Reason</th>
+                                <th>Would fire (nothing is sent)</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -326,6 +338,22 @@ export function Replay() {
                                         </span>
                                     </td>
                                     <td>{item.reason ?? "—"}</td>
+                                    <td>
+                                        {Object.entries(item.would_fire ?? {})
+                                            .map(
+                                                ([phase, targets]) =>
+                                                    `${phase}: ${
+                                                        targets
+                                                            .map((target) =>
+                                                                target.mode === "downgrade"
+                                                                    ? `${target.target} (downgraded)`
+                                                                    : target.target,
+                                                            )
+                                                            .join(", ") || "none"
+                                                    }`,
+                                            )
+                                            .join("; ") || "—"}
+                                    </td>
                                 </tr>
                             ))}
                         </tbody>

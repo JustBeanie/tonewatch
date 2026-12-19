@@ -197,6 +197,8 @@ export function ToneSetForm() {
         },
     ]);
     const [error, setError] = useState("");
+    // Fields this form does not edit (targets, agency, quiet hours) are kept as loaded.
+    const [loaded, setLoaded] = useState<Record<string, unknown>>({});
     useEffect(() => {
         const state = location.state as { draft?: ToneSet; discoveredToneId?: number } | null;
         if (!state?.draft) return;
@@ -214,6 +216,7 @@ export function ToneSetForm() {
         if (id)
             request<ToneSet>(`tonesets/${id}`)
                 .then((i) => {
+                    setLoaded(i);
                     setName(i.name);
                     setTones(
                         i.sequence.map((tone) => ({
@@ -248,6 +251,7 @@ export function ToneSetForm() {
                 method: id ? "PUT" : "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
+                    ...loaded,
                     id: id ?? crypto.randomUUID(),
                     name,
                     enabled: true,
