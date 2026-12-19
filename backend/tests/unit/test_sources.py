@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import numpy as np
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -553,10 +554,12 @@ def test_soundcard_reshapes_raw_buffers_without_the_shape_setter(monkeypatch) ->
     np.testing.assert_array_equal(block[:, 1], [1, 3, 5, 7])
 
 
+@pytest.mark.allow_real_audio  # only inspects the default factory; nothing is opened
 def test_soundcard_defaults_to_the_raw_stream() -> None:
     import inspect
 
     from tonewatch.sources import soundcard
 
     default = inspect.signature(SoundcardAudioSource).parameters["stream_factory"].default
-    assert default is soundcard.sd.RawInputStream
+    # == rather than is: on hosts without PortAudio this is a fresh bound method per access.
+    assert default == soundcard.sd.RawInputStream
