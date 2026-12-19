@@ -118,7 +118,23 @@ carry-over item is handled by step 1 there.
 
 ### Integration findings
 
-These are not fixed here; the changes belong in `ha-tonewatch`.
+All seven are fixed in
+[ha-tonewatch#42](https://github.com/JustBeanie/ha-tonewatch/pull/42), each with
+a regression test. The line references below are to the reviewed commit.
+
+| Finding | Fix | Regression test |
+| --- | --- | --- |
+| HA-01 | CAD incident fields are allowlisted, address and cross streets are opt-in, and incident and transcript attributes are unrecorded | `test_call_enriched_strips_incident_address_and_is_unrecorded`, `test_a_transcript_attributes_are_not_recorded` |
+| HA-02 | zeroconf rediscovery aborts without updating host or port; moving an instance goes through Reconfigure | `test_zeroconf_rediscovery_does_not_redirect_token` |
+| HA-03 | `ssl` and `verify_ssl` settings build `https`/`wss` URLs; version 1 entries migrate to plain HTTP defaults | `test_ssl_option_uses_https_and_wss`, `test_version_1_entry_migrates_to_plain_http_defaults` |
+| HA-04 | unparsable frames are skipped and logged without their body | `test_malformed_ws_frame_does_not_kill_push_task` |
+| HA-05 | live source ids must be slugs in the media source, live proxy and `play_live` | `test_live_proxy_rejects_dot_segment_source_ids`, `test_play_live_rejects_source_ids_that_are_not_slugs` |
+| HA-06 | 401/403 and close codes 4401/4403 start reauth and stop retrying | `test_ws_auth_rejection_starts_reauth_and_stops_retrying` |
+| HA-07 | backoff resets after a healthy session, `active_calls` is capped at 50, diagnostics redact `token`/`api_key`/`authorization`, ids accept only ASCII digits | `test_backoff_resets_after_a_healthy_session`, `test_active_calls_are_capped`, `test_media_proxy_accepts_only_ascii_digit_ids` |
+
+The `tonewatch_call_transcribed` bus event still carries the transcript text, and
+an integration cannot exclude a bus event from the recorder. The integration
+README tells users to add it to the recorder's `exclude: event_types`.
 
 **HA-01: Medium (privacy).** `custom_components/tonewatch/event.py:131`
 - Problem: the activity event copies the backend's raw `incident` dict into the
@@ -216,7 +232,8 @@ concern about `hassio_api` therefore does not apply.
 | `map: media` read-write | recordings under `/media/tonewatch`; the Supervisor cannot map a subfolder | Accepted as AR-008 |
 | `services: mqtt:want`, `discovery` | broker credentials and HA discovery | Least privilege |
 
-**ADDON-01: Low.** `tonewatch/tests/test_manifest.py`
+**ADDON-01: Low.** `tonewatch/tests/test_manifest.py` Fixed in
+[ha-addons#39](https://github.com/JustBeanie/ha-addons/pull/39).
 - Problem: the manifest test pins the permissions the add-on needs, but nothing
   fails if an elevated key is added later.
 - Fix: add `test_no_elevated_privileges`. It asserts that none of these keys is
