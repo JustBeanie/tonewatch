@@ -83,13 +83,14 @@ class SoundcardSource:
         config: SoundcardConfig,
         *,
         queue_size: int = 8,
-        stream_factory: Callable[..., Any] = sd.InputStream,
+        stream_factory: Callable[..., Any] = sd.RawInputStream,
     ) -> None:
         self.config, self._queue = config, asyncio.Queue[np.ndarray](maxsize=queue_size)
         self._stream_factory = stream_factory
         self._stream: Any = None
         self._loop: asyncio.AbstractEventLoop | None = None
         self._sample_rate = 16_000
+        self._channels = 1
         self.dropped = 0
         self._closed = False
 
@@ -111,6 +112,7 @@ class SoundcardSource:
         index, details = self._select_device()
         self._sample_rate = int(float(details["default_rate"]))
         channels = 2 if self.config.channel == "mix" else 1
+        self._channels = channels
         try:
             self._stream = self._stream_factory(
                 device=index,
@@ -130,9 +132,10 @@ class SoundcardSource:
         if status:
             LOGGER.warning("soundcard status for %s: %s", self.config.id, status)
         if self._loop is not None:
-            self._loop.call_soon_threadsafe(
-                self._enqueue, np.asarray(data, dtype=np.float32).copy()
-            )
+            # The raw stream hands over a C buffer. Reshape it here: sounddevice's own
+            # InputStream assigns ndarray.shape, a setter NumPy 2.5 deprecates.
+            block = np.frombuffer(data, dtype=np.float32).reshape(-1, self._channels).copy()
+            self._loop.call_soon_threadsafe(self._enqueue, block)
 
     def _enqueue(self, data: np.ndarray) -> None:
         if self._queue.full():

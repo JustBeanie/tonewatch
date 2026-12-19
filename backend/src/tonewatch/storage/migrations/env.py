@@ -31,7 +31,8 @@ def run_migrations() -> None:
     """Run under Alembic while remaining safe for runtime import discovery."""
     try:
         offline = context.is_offline_mode()
-    except (AttributeError, NameError):
+    except NameError:
+        # Alembic's context proxy raises NameError when imported outside a migration run.
         return
     if offline:
         run_migrations_offline()
