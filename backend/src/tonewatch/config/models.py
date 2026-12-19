@@ -750,6 +750,7 @@ def _check_archive_endpoint(name: str, url: str, *, insecure_http: bool, private
 class S3ArchiveTarget(ArchiveTargetBase):
     """An S3-compatible bucket (AWS, MinIO, Cloudflare R2, Backblaze B2)."""
 
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
     type: Literal["s3"] = "s3"
     bucket: str = Field(pattern=r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")
     region: str = Field(default="us-east-1", pattern=r"^[a-z0-9-]{1,40}$")
