@@ -13,6 +13,10 @@ Incident addresses and cross streets are stored in SQLite and follow the call
 retention policy. Use broker ACLs so only the ToneWatch subscriber can read
 the CAD topics, and restrict access to the ToneWatch API and database.
 
+When an [archive target](archive.md) is configured, each call's sidecar carries
+its CAD incident, including the address and cross streets, and any transcript.
+Archived copies follow the remote store's retention, not ToneWatch's.
+
 Enrichment notifications use the existing alert dispatcher. Webhook and MQTT
 targets opt in by adding `call_enriched` to their event list. Meshtastic
 targets opt in by adding it to `phases`; CAD type and address are sent to the

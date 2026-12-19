@@ -262,6 +262,10 @@ class MqttPublisher:
         """Publish an opt-in discovery event."""
         await self.publish(f"tonewatch/{self.instance_id}/discovered", payload)
 
+    async def publish_archived(self, payload: dict[str, object]) -> None:
+        """Publish a verified archive upload of one call to one archive target."""
+        await self.publish(f"tonewatch/{self.instance_id}/archived", payload)
+
     async def publish_health(self, source_id: str, healthy: bool) -> None:
         """Publish one source health state."""
         state = "online" if healthy else "offline"

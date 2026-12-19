@@ -309,8 +309,7 @@ def test_path_template_validation(template: str, message: str) -> None:
 
 
 def test_target_config_rules() -> None:
-    with pytest.raises(ValidationError, match="offload' is not available yet"):
-        _target(retention="offload")
+    assert _target(retention="offload").retention == "offload"
     with pytest.raises(ValidationError, match="credentials, a query"):
         _target(endpoint_url="https://user:pw@s3.example.test")
     with pytest.raises(ValidationError, match="allow_insecure_http"):

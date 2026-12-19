@@ -34,3 +34,10 @@ class CallTranscribedMessage(BaseModel):
 
     type: Literal["call_transcribed"] = "call_transcribed"
     data: dict[str, object] = Field(default_factory=dict)
+
+
+class CallArchivedMessage(BaseModel):
+    """Wire shape for a call that was uploaded to an archive target and verified."""
+
+    type: Literal["call_archived"] = "call_archived"
+    data: dict[str, object] = Field(default_factory=dict)

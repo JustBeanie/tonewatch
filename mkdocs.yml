@@ -28,4 +28,5 @@ nav:
       - Notify phones with Apprise: guide/apprise.md
       - Quiet hours and alert routing: guide/alert-routing.md
       - Transcribe calls: guide/transcription.md
+      - Archive calls to cloud storage: guide/archive.md
   - Home Assistant: guide/home-assistant.md

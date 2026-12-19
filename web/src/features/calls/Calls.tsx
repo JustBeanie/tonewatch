@@ -25,10 +25,30 @@ type Detail = Call & {
         detected_at: string;
         agency?: { id: string; name: string; kind: string } | null;
     }[];
-    recordings: { id: number; format: string; url: string }[];
+    recordings: {
+        id: number;
+        format: string;
+        url: string;
+        archived_target_id?: string | null;
+    }[];
+    archive?: ArchiveStatus[];
     alert_attempts: Record<string, unknown>[];
     cad_incidents: Incident[];
     transcript?: Transcript | null;
+};
+type ArchiveStatus = {
+    target_id: string;
+    target_name: string | null;
+    status: string;
+    completed_at: string | null;
+};
+const ARCHIVE_LABEL: Record<string, string> = {
+    done: "archived",
+    pending: "queued",
+    running: "uploading",
+    failed: "failed",
+    skipped: "skipped by filters",
+    cancelled: "cancelled",
 };
 export function Calls() {
     const [p, setP] = useSearchParams();
@@ -140,6 +160,29 @@ export function CallDetail() {
     }, [id]);
     const incidents = useCallIncidents(id, d?.cad_incidents ?? []);
     useWsEvents("events", (message) => {
+        if (message.type === "call_archived" && String(message.data?.call_id) === id) {
+            const data = message.data ?? {};
+            const update: ArchiveStatus = {
+                target_id: String(data.target_id ?? ""),
+                target_name: (data.target_name as string | null | undefined) ?? null,
+                status: "done",
+                completed_at: (data.archived_at as string | null | undefined) ?? null,
+            };
+            setD((old) =>
+                old
+                    ? {
+                          ...old,
+                          archive: [
+                              ...(old.archive ?? []).filter(
+                                  (item) => item.target_id !== update.target_id,
+                              ),
+                              update,
+                          ],
+                      }
+                    : old,
+            );
+            return;
+        }
         if (message.type !== "call_transcribed" || String(message.data?.call_id) !== id) return;
         const data = message.data ?? {};
         setD((old) =>
@@ -212,6 +255,14 @@ export function CallDetail() {
                     </select>
                 </label>
             )}
+            {r?.archived_target_id && (
+                <p>
+                    Archived to{" "}
+                    {d.archive?.find((item) => item.target_id === r.archived_target_id)
+                        ?.target_name ?? r.archived_target_id}
+                    ; the local copy was removed and playback streams from the archive.
+                </p>
+            )}
             {r && (
                 <>
                     <audio controls src={r.url} />
@@ -220,6 +271,22 @@ export function CallDetail() {
                     </a>
                 </>
             )}
+            {d.archive?.length ? (
+                <section aria-label="Archive">
+                    <h2>Archive</h2>
+                    <ul>
+                        {d.archive.map((item) => (
+                            <li key={item.target_id}>
+                                {item.target_name ?? item.target_id}:{" "}
+                                {ARCHIVE_LABEL[item.status] ?? item.status}
+                                {item.completed_at && item.status === "done"
+                                    ? ` at ${item.completed_at}`
+                                    : ""}
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            ) : null}
             <h2>Alert attempts</h2>
             {d.alert_attempts.length ? (
                 <table>

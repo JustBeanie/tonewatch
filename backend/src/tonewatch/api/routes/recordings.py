@@ -11,6 +11,24 @@ from tonewatch.storage.models import Recording
 router = APIRouter(prefix="/api", tags=["recordings"])
 
 
+async def _archived(request: Request, row: Recording) -> bytes:
+    """Fetch an offloaded recording through its archive target, or explain where it went."""
+    service = getattr(getattr(request.app.state, "supervisor", None), "archive", None)
+    data = await service.fetch_recording(row) if service is not None else None
+    if data is not None:
+        return data
+    target = next(
+        (
+            item
+            for item in request.app.state.config.archive_targets
+            if item.id == row.archived_target_id
+        ),
+        None,
+    )
+    name = target.name if target is not None else row.archived_target_id
+    raise HTTPException(409, f"archived to {name}; the archive could not serve it right now")
+
+
 @router.get("/recordings/{recording_id}", dependencies=[Depends(authenticated)])
 async def recording(request: Request, recording_id: int) -> Response:
     async with request.app.state.session_factory() as session:
@@ -21,11 +39,18 @@ async def recording(request: Request, recording_id: int) -> Response:
     try:
         resolved = Path(row.path).resolve(strict=True)
         resolved.relative_to(root)
-    except (FileNotFoundError, OSError, ValueError):
+    except FileNotFoundError:
+        if row.archived_at is None:
+            raise HTTPException(404, "not found") from None
+        resolved = None
+    except (OSError, ValueError):
         raise HTTPException(404, "not found") from None
-    if not resolved.is_file():
+    if resolved is None:
+        data = await _archived(request, row)
+    elif not resolved.is_file():
         raise HTTPException(404, "not found")
-    data = resolved.read_bytes()
+    else:
+        data = resolved.read_bytes()
     total = len(data)
     start, end, status = 0, total - 1, 200
     headers = {"Accept-Ranges": "bytes"}

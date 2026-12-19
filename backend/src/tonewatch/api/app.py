@@ -215,6 +215,7 @@ def create_app(
         live_router,
         __import__("tonewatch.api.routes.replay", fromlist=["router"]).router,
         __import__("tonewatch.api.routes.routing", fromlist=["router"]).router,
+        __import__("tonewatch.api.routes.archive", fromlist=["router"]).router,
     ):
         app.include_router(router)
     register_spa(app, settings.web_root)

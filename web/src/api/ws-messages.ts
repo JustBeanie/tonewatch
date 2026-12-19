@@ -25,4 +25,9 @@ export interface CallTranscribedMessage {
   data: Record<string, unknown>;
 }
 
-export type WebSocketMessage = SubscribeMessage | SubscriptionAck | ToneDiscoveredMessage | CallEnrichedMessage | CallTranscribedMessage;
+export interface CallArchivedMessage {
+  type: string;
+  data: Record<string, unknown>;
+}
+
+export type WebSocketMessage = SubscribeMessage | SubscriptionAck | ToneDiscoveredMessage | CallEnrichedMessage | CallTranscribedMessage | CallArchivedMessage;

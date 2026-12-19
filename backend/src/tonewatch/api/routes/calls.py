@@ -11,6 +11,7 @@ from tonewatch.api.deps import _dump, authenticated, base_path
 from tonewatch.archive.service import transcript_document
 from tonewatch.storage.models import (
     AlertAttempt,
+    ArchiveJob,
     CadIncident,
     Call,
     CallCadIncident,
@@ -29,6 +30,24 @@ def _call_dump(call: Call, *, has_cad: bool = False) -> dict[str, Any]:
         "status": call.status,
         "has_cad": has_cad,
         "has_transcript": call.transcript_text is not None,
+    }
+
+
+def _archive_status(request: Request, job: ArchiveJob) -> dict[str, Any]:
+    """One archive target's status for a call, so clients can show "archived to ..."."""
+    target = next(
+        (item for item in request.app.state.config.archive_targets if item.id == job.target_id),
+        None,
+    )
+    return {
+        "job_id": job.id,
+        "target_id": job.target_id,
+        "target_name": target.name if target is not None else None,
+        "target_type": target.type if target is not None else None,
+        "status": job.status,
+        "attempts": job.attempts,
+        "object_key": job.object_key,
+        "completed_at": job.completed_at.isoformat() if job.completed_at else None,
     }
 
 
@@ -121,6 +140,9 @@ async def call_detail(request: Request, call_id: UUID) -> dict[str, Any]:
                 )
             ).all()
         )
+        jobs = list(
+            (await session.scalars(select(ArchiveJob).where(ArchiveJob.call_id == call_id))).all()
+        )
         incident_ids = {(row.feed_id, row.incident_id) for row in links}
         incidents = (
             list(
@@ -161,9 +183,12 @@ async def call_detail(request: Request, call_id: UUID) -> dict[str, Any]:
                 "duration_s": row.duration_s,
                 "size_bytes": row.size_bytes,
                 "url": f"{prefix}/api/recordings/{row.id}",
+                "archived_target_id": row.archived_target_id,
+                "archived_at": row.archived_at.isoformat() if row.archived_at else None,
             }
             for row in recordings
         ],
+        "archive": [_archive_status(request, job) for job in sorted(jobs, key=lambda j: j.id)],
         "alert_attempts": [_dump(row) for row in alerts],
         "cad_incidents": [
             {

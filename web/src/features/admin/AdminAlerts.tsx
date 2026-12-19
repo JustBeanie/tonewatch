@@ -12,6 +12,8 @@ const fields: Array<[string, string, number, number, number | boolean]> = [
     ["disk_used_pct", "Disk used percent", 50, 99, 90],
     ["disk_forecast_days", "Disk forecast days", 1, 365, 7],
     ["target_failures", "Target failures", 2, 100, 5],
+    ["archive_failures", "Archive upload failures", 1, 100, 5],
+    ["archive_backlog_hours", "Archive backlog hours", 1, 720, 6],
     ["realtime_factor_min", "Realtime factor minimum", 1, 10, 1.5],
     ["realtime_factor_min_s", "Slow DSP seconds", 30, 3600, 300],
     ["min_interval_s", "Minimum interval seconds", 60, 86400, 300],

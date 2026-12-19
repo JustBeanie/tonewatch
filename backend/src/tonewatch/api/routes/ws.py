@@ -15,6 +15,7 @@ from starlette.requests import HTTPConnection, Request
 from starlette.websockets import WebSocketDisconnect
 
 from tonewatch.events import (
+    CallArchived,
     CallEnriched,
     CallTranscribed,
     ChannelLevel,
@@ -54,6 +55,8 @@ def serialize_event(event: Event) -> dict[str, Any]:
         event_type = "call_enriched"
     elif isinstance(event, CallTranscribed):
         event_type = "call_transcribed"
+    elif isinstance(event, CallArchived):
+        event_type = "call_archived"
     elif isinstance(event, LiveListenersChanged):
         event_type = "live_listeners_changed"
     else:

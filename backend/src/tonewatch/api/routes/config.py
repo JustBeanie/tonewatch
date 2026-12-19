@@ -24,6 +24,7 @@ from tonewatch.api.routes.cad import router as cad_router
 from tonewatch.config.models import (
     AlertTarget,
     AppConfig,
+    ArchiveTarget,
     CadFeed,
     MeshtasticTarget,
     Source,
@@ -261,6 +262,10 @@ def _crud(path: str, kind: str, model: Any) -> None:
 
     @router.post(path, dependencies=[Depends(config_write)], status_code=201)
     async def create_item(request: Request, payload: dict[str, Any] = Body(...)) -> Any:
+        if kind == "archive_targets" and any(
+            is_secret_key(key) and value == "[REDACTED]" for key, value in payload.items()
+        ):
+            raise HTTPException(422, "a new target needs real credentials, not the placeholder")
         try:
             item = adapter.validate_python(payload)
         except ValidationError as exc:
@@ -304,7 +309,7 @@ def _crud(path: str, kind: str, model: Any) -> None:
         if payload.get("id") != item_id:
             raise HTTPException(422, "id does not match path")
         existing = next((value for value in collection(request, kind) if value.id == item_id), None)
-        if kind in {"alert_targets", "cad_feeds"} and existing is not None:
+        if kind in {"alert_targets", "cad_feeds", "archive_targets"} and existing is not None:
             payload = dict(payload)
             stored = existing.model_dump(mode="python")
             for key, value in stored.items():
@@ -352,6 +357,7 @@ def _crud(path: str, kind: str, model: Any) -> None:
 _crud("/sources", "sources", Source)
 _crud("/alert-targets", "alert_targets", AlertTarget)
 _crud("/cad-feeds", "cad_feeds", CadFeed)
+_crud("/archive-targets", "archive_targets", ArchiveTarget)
 router.include_router(cad_router)
 
 

@@ -13,8 +13,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import structlog
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 
+from tonewatch.admin.health import bounded_error
+from tonewatch.api.audit import is_secret_key
 from tonewatch.archive.backend import ArchiveBackend, ArchiveError, build_backend
 from tonewatch.archive.sidecar import (
     CallFacts,
@@ -28,8 +30,17 @@ from tonewatch.archive.sidecar import (
     render_key,
 )
 from tonewatch.cad.correlate import _incident_payload
-from tonewatch.events import CallClosed, CallEnriched, CallTranscribed, EventBus, Subscription
+from tonewatch.events import (
+    CallArchived,
+    CallClosed,
+    CallEnriched,
+    CallTranscribed,
+    EventBus,
+    Subscription,
+)
+from tonewatch.recording.retention import safe_recording_path
 from tonewatch.storage.models import (
+    ArchiveAttempt,
     ArchiveJob,
     CadIncident,
     Call,
@@ -48,7 +59,15 @@ LOGGER = structlog.get_logger("tonewatch.archive")
 CAD_GRACE_S = 30.0
 NOT_READY_DELAY_S = 1.0
 PERSISTENCE_GRACE_S = 300.0
+PROBE_TIMEOUT_S = 30.0
+FETCH_TIMEOUT_S = 30.0
+MAX_BACKFILL_CALLS = 10_000
+ACTIVE_STATUSES = ("pending", "running")
+RETRYABLE_STATUSES = frozenset({"failed", "cancelled", "skipped"})
+MIN_SECRET_LENGTH = 4
 _MD5_HEX = re.compile(r"[0-9a-f]{32}")
+# Recordings an offload upload verified: (row, object key, sha256).
+_Marks = list[tuple[Recording, str, str]]
 
 
 class _VerifyError(ArchiveError):
@@ -91,9 +110,12 @@ class ArchiveService:
         poll_interval_s: float = 5.0,
         base_backoff_s: float = 30.0,
         max_backoff_s: float = 3600.0,
+        recordings_root: Path | None = None,
     ) -> None:
         """Create a stopped service; ``start`` subscribes and resumes pending jobs."""
         self.config, self.bus, self.session_factory = config, bus, session_factory
+        # Offload deletes only below this root; without one, local files are never deleted.
+        self.recordings_root = recordings_root
         self.clock = clock or (lambda: datetime.now(UTC))
         self.backend_factory = backend_factory
         self.unit_random = unit_random or secrets.SystemRandom().random
@@ -117,6 +139,7 @@ class ArchiveService:
         if self._loop_task is not None or self.session_factory is None:
             return
         self._recovered = False
+        await self._cancel_inactive_logged()
         self._loop_task = asyncio.create_task(self._loop(), name="tonewatch-archive")
         await self._sync_subscription()
 
@@ -157,8 +180,35 @@ class ArchiveService:
         await self._close_backends(
             {key for key, (old, _backend) in self._backends.items() if targets.get(key) != old}
         )
+        if self.session_factory is not None:
+            await self._cancel_inactive_logged()
         await self._sync_subscription()
         self._wake.set()
+
+    async def _cancel_inactive_logged(self) -> None:
+        try:
+            await self.cancel_inactive()
+        except Exception:
+            LOGGER.exception("archive job cleanup failed")
+
+    async def cancel_inactive(self) -> int:
+        """Cancel queued jobs whose target was removed or disabled, so none wait forever."""
+        now = self.clock()
+        async with self.session_factory() as session:
+            result = await session.execute(
+                update(ArchiveJob)
+                .where(
+                    ArchiveJob.status == "pending",
+                    ArchiveJob.target_id.not_in(list(self._targets())),
+                )
+                .values(
+                    status="cancelled",
+                    updated_at=now,
+                    last_error="archive target was removed or disabled",
+                )
+            )
+            await session.commit()
+        return int(getattr(result, "rowcount", 0) or 0)
 
     async def _close_backends(self, target_ids: set[str]) -> None:
         for target_id in target_ids:
@@ -277,6 +327,9 @@ class ArchiveService:
                     .values(status="pending", updated_at=now)
                 )
                 self._recovered = True
+                # Finish offloads that a crash interrupted after the upload verified.
+                await session.commit()
+                await self._offload_sweep()
             rows = (
                 await session.scalars(
                     select(ArchiveJob)
@@ -328,27 +381,59 @@ class ArchiveService:
                 return
             target = self._targets().get(job.target_id)
             now = self.clock()
+            uploaded_before = job.bytes_uploaded
+            marks: _Marks = []
             if target is None:
-                job.status, job.updated_at = "pending", now
-                await session.commit()
-                return
-            if now - as_utc(job.created_at) > timedelta(hours=target.max_age_hours):
+                self._finish(job, "cancelled", now, error="archive target was removed or disabled")
+            elif now - as_utc(job.created_at) > timedelta(hours=target.max_age_hours):
                 self._finish(job, "failed", now, error="job exceeded max_age_hours")
-                await session.commit()
-                return
-            try:
-                outcome = await self._upload(session, job, target)
-            except ArchiveError as exc:
-                self._fail(job, target, now, exc)
-            except OSError as exc:
-                self._fail(job, target, now, ArchiveError(f"local file error: {exc.strerror}"))
             else:
-                if outcome == "not_ready":
-                    job.status, job.updated_at = "pending", now
-                    job.next_attempt_at = now + timedelta(seconds=NOT_READY_DELAY_S)
+                try:
+                    outcome, marks = await self._upload(session, job, target)
+                except ArchiveError as exc:
+                    self._fail(job, target, now, exc)
+                except OSError as exc:
+                    self._fail(job, target, now, ArchiveError(f"local file error: {exc.strerror}"))
                 else:
+                    if outcome == "not_ready":
+                        job.status, job.updated_at = "pending", now
+                        job.next_attempt_at = now + timedelta(seconds=NOT_READY_DELAY_S)
+                        await session.commit()
+                        return
                     self._finish(job, outcome, now)
+                    if target.retention == "offload" and outcome == "done":
+                        _mark_archived(marks, target.id, now)
+            session.add(
+                ArchiveAttempt(
+                    job_id=job.id,
+                    call_id=job.call_id,
+                    target_id=job.target_id,
+                    object_key=job.object_key,
+                    bytes=job.bytes_uploaded - uploaded_before,
+                    status="retry" if job.status == "pending" else job.status,
+                    ok=job.status in {"done", "skipped"},
+                    error=job.last_error if job.status not in {"done", "skipped"} else None,
+                    created_at=now,
+                )
+            )
+            # The job settles and offloaded recordings are marked in one commit, so a crash
+            # can never leave a recording marked archived without a verified upload.
             await session.commit()
+            if job.status == "done" and target is not None:
+                self.bus.publish(
+                    CallArchived(
+                        call_id=job.call_id,
+                        target_id=target.id,
+                        target_name=target.name,
+                        target_type=target.type,
+                        object_key=job.object_key or "",
+                        bytes_uploaded=job.bytes_uploaded,
+                        retention=target.retention,
+                        archived_at=now,
+                    )
+                )
+            if job.status != "pending":
+                await self._offload_sweep({job.call_id})
             LOGGER.info(
                 "archive job settled",
                 job_id=job.id,
@@ -381,17 +466,19 @@ class ArchiveService:
         job.status, job.updated_at, job.last_error = "pending", now, str(exc)
         job.next_attempt_at = now + timedelta(seconds=delay)
 
-    async def _upload(self, session: Any, job: ArchiveJob, target: ArchiveTarget) -> str:
+    async def _upload(
+        self, session: Any, job: ArchiveJob, target: ArchiveTarget
+    ) -> tuple[str, _Marks]:
         facts = await load_call_facts(session, job.call_id)
         if facts is None:
             # The persistence consumer may still be committing a call that just closed.
             if self.clock() - as_utc(job.created_at) < timedelta(seconds=PERSISTENCE_GRACE_S):
-                return "not_ready"
+                return "not_ready", []
             raise ArchiveError("call no longer exists", retryable=False)
         if facts.status != "recorded":
-            return "not_ready"
+            return "not_ready", []
         if not _matches(target, facts):
-            return "skipped"
+            return "skipped", []
         recordings = list(
             (await session.scalars(select(Recording).where(Recording.call_id == job.call_id))).all()
         )
@@ -413,18 +500,25 @@ class ArchiveService:
         backend = self._backend(target)
         uploaded = 0
         sidecar_files: list[RecordingFacts] = []
+        marks: _Marks = []
         for row in sorted(recordings, key=lambda item: item.id):
-            body = await asyncio.to_thread(Path(row.path).read_bytes)
-            digest = hashlib.sha256(body).hexdigest()
             suffix = Path(row.path).suffix.lower() or ".bin"
             key = f"{base}{suffix}"
             codec = codec_for(row.path)
+            name = key.rsplit("/", 1)[-1]
+            if row.archived_at is not None and not await asyncio.to_thread(Path(row.path).is_file):
+                digest = await self._verify_offloaded(backend, target, row, key)
+                sidecar_files.append(
+                    RecordingFacts(name, codec, row.size_bytes, digest, row.duration_s)
+                )
+                continue
+            body = await asyncio.to_thread(Path(row.path).read_bytes)
+            digest = hashlib.sha256(body).hexdigest()
             uploaded += await self._put_verified(
                 backend, target, key, body, digest, media_type(codec)
             )
-            sidecar_files.append(
-                RecordingFacts(key.rsplit("/", 1)[-1], codec, len(body), digest, row.duration_s)
-            )
+            marks.append((row, key, digest))
+            sidecar_files.append(RecordingFacts(name, codec, len(body), digest, row.duration_s))
         sidecar = encode_sidecar(build_sidecar(facts, sidecar_files, self.config))
         sidecar_digest = hashlib.sha256(sidecar).hexdigest()
         uploaded += await self._put_verified(
@@ -434,7 +528,295 @@ class ArchiveService:
         if target.index_jsonl:
             await self._append_index(backend, target, facts, base)
         job.bytes_uploaded += uploaded
-        return "done"
+        return "done", marks
+
+    async def _verify_offloaded(
+        self, backend: ArchiveBackend, target: ArchiveTarget, row: Recording, key: str
+    ) -> str:
+        """Check that an offloaded recording is still stored; it has no local copy to send."""
+        if row.archived_target_id != target.id or row.archived_key != key:
+            raise ArchiveError(
+                f"recording was offloaded to {row.archived_target_id}; no local copy remains",
+                retryable=False,
+            )
+        stored = await backend.stat(key)
+        digest = row.archived_sha256
+        if (
+            stored is None
+            or stored.size != row.size_bytes
+            or digest is None
+            or stored.sha256 != digest
+        ):
+            raise _VerifyError(f"offloaded {key} is missing or changed in the archive")
+        return digest
+
+    async def _offload_sweep(self, call_ids: set[UUID] | None = None) -> int:
+        """Delete local files of verified, archived recordings once no job still needs them."""
+        root = self.recordings_root
+        if root is None:
+            return 0
+        deleted = 0
+        async with self.session_factory() as session:
+            statement = select(Recording).where(Recording.archived_at.is_not(None))
+            if call_ids is not None:
+                statement = statement.where(Recording.call_id.in_(list(call_ids)))
+            rows = list((await session.scalars(statement)).all())
+            busy = set(
+                (
+                    await session.scalars(
+                        select(ArchiveJob.call_id).where(
+                            ArchiveJob.status.in_(ACTIVE_STATUSES),
+                            ArchiveJob.call_id.in_({row.call_id for row in rows}),
+                        )
+                    )
+                ).all()
+            )
+        for row in rows:
+            if row.call_id in busy:
+                continue
+            try:
+                path = safe_recording_path(root, Path(row.path))
+            except ValueError:
+                LOGGER.warning("offload refused a path outside the recordings root", row=row.id)
+                continue
+            if await asyncio.to_thread(path.is_file):
+                await asyncio.to_thread(path.unlink, missing_ok=True)
+                deleted += 1
+                LOGGER.info("offloaded recording deleted locally", recording_id=row.id)
+        return deleted
+
+    async def probe(self, target: ArchiveTarget) -> dict[str, object]:
+        """Write, verify and delete a probe object on a fresh backend, within a time bound."""
+        started = asyncio.get_running_loop().time()
+        backend = self.backend_factory(target)
+        error: str | None = None
+        try:
+            await asyncio.wait_for(backend.probe(), PROBE_TIMEOUT_S)
+        except TimeoutError:
+            error = f"probe timed out after {PROBE_TIMEOUT_S:.0f} s"
+        except ArchiveError as exc:
+            error = str(exc)
+        except Exception as exc:  # Any backend fault is reported, never raised.
+            error = f"probe failed: {type(exc).__name__}"
+        finally:
+            with suppress(Exception):
+                await backend.aclose()
+        elapsed_ms = round((asyncio.get_running_loop().time() - started) * 1000)
+        return {
+            "ok": error is None,
+            "error": redact_target(target, error),
+            "elapsed_ms": elapsed_ms,
+        }
+
+    async def fetch_recording(self, row: Recording) -> bytes | None:
+        """Return an offloaded recording from its archive, or ``None`` if it cannot be served."""
+        target = next(
+            (item for item in self.config.archive_targets if item.id == row.archived_target_id),
+            None,
+        )
+        if target is None or row.archived_key is None:
+            return None
+        try:
+            body = await asyncio.wait_for(
+                self._backend(target).get(row.archived_key), FETCH_TIMEOUT_S
+            )
+        except (TimeoutError, ArchiveError) as exc:
+            LOGGER.warning(
+                "archived recording fetch failed",
+                target_id=target.id,
+                error=redact_target(target, str(exc) or type(exc).__name__),
+            )
+            return None
+        if body is None or hashlib.sha256(body).hexdigest() != row.archived_sha256:
+            return None
+        return body
+
+    async def health(self) -> dict[str, dict[str, object]]:
+        """Return queue depth, outcomes and backlog per configured target, read from the outbox."""
+        now = self.clock()
+        result: dict[str, dict[str, object]] = {}
+        if self.session_factory is None:
+            return result
+        async with self.session_factory() as session:
+            queued = dict(
+                (
+                    await session.execute(
+                        select(ArchiveJob.target_id, func.count())
+                        .where(ArchiveJob.status.in_(ACTIVE_STATUSES))
+                        .group_by(ArchiveJob.target_id)
+                    )
+                ).all()
+            )
+            oldest = dict(
+                (
+                    await session.execute(
+                        select(ArchiveJob.target_id, func.min(ArchiveJob.created_at))
+                        .where(ArchiveJob.status.in_(ACTIVE_STATUSES))
+                        .group_by(ArchiveJob.target_id)
+                    )
+                ).all()
+            )
+            pending_bytes = dict(
+                (
+                    await session.execute(
+                        select(ArchiveJob.target_id, func.sum(Recording.size_bytes))
+                        .join(Recording, Recording.call_id == ArchiveJob.call_id)
+                        .where(ArchiveJob.status.in_(ACTIVE_STATUSES))
+                        .group_by(ArchiveJob.target_id)
+                    )
+                ).all()
+            )
+            for target in self.config.archive_targets:
+                recent = list(
+                    (
+                        await session.scalars(
+                            select(ArchiveAttempt)
+                            .where(ArchiveAttempt.target_id == target.id)
+                            .order_by(ArchiveAttempt.created_at.desc(), ArchiveAttempt.id.desc())
+                            .limit(100)
+                        )
+                    ).all()
+                )
+                failure = next((item for item in recent if not item.ok), None)
+                failures = next(
+                    (index for index, item in enumerate(recent) if item.ok), len(recent)
+                )
+                last_success = await session.scalar(
+                    select(func.max(ArchiveAttempt.created_at)).where(
+                        ArchiveAttempt.target_id == target.id, ArchiveAttempt.ok.is_(True)
+                    )
+                )
+                first = oldest.get(target.id)
+                result[target.id] = {
+                    "id": target.id,
+                    "name": target.name,
+                    "type": target.type,
+                    "enabled": target.enabled,
+                    "retention": target.retention,
+                    "queue_depth": int(queued.get(target.id, 0)),
+                    "bytes_pending": int(pending_bytes.get(target.id) or 0),
+                    "oldest_pending_age_s": (
+                        max(0.0, (now - as_utc(first)).total_seconds())
+                        if first is not None
+                        else None
+                    ),
+                    "last_success_at": as_utc(last_success).isoformat() if last_success else None,
+                    "last_error_at": as_utc(failure.created_at).isoformat() if failure else None,
+                    "last_error": redact_target(target, failure.error) if failure else None,
+                    "consecutive_failures": failures,
+                }
+        return result
+
+    async def retry_job(self, job_id: int) -> tuple[int, str]:
+        """Requeue a failed, cancelled or skipped job; returns an HTTP status and message."""
+        now = self.clock()
+        async with self.session_factory() as session:
+            job = await session.get(ArchiveJob, job_id)
+            if job is None:
+                return 404, "archive job not found"
+            if job.status not in RETRYABLE_STATUSES:
+                return 409, f"archive job is {job.status}"
+            if job.target_id not in self._targets():
+                return 409, "archive target is removed or disabled"
+            # The age limit counts from the requeue, so an expired job can run again.
+            job.status, job.attempts, job.next_attempt_at = "pending", 0, now
+            job.created_at = job.updated_at = now
+            job.completed_at, job.last_error = None, None
+            target_id = job.target_id
+            await session.commit()
+        self._wake.set()
+        return 200, target_id
+
+    async def backfill(
+        self, target_id: str, since: datetime, until: datetime, *, apply: bool
+    ) -> dict[str, object]:
+        """Preview or queue existing recorded calls in a date range for one target."""
+        target = self._targets().get(target_id)
+        if target is None:
+            raise LookupError("archive target is not configured or is disabled")
+        now = self.clock()
+        async with self.session_factory() as session:
+            statement = (
+                select(Call)
+                .where(
+                    Call.status == "recorded",
+                    Call.started_at >= since,
+                    Call.started_at <= until,
+                )
+                .order_by(Call.started_at, Call.id)
+                .limit(MAX_BACKFILL_CALLS + 1)
+            )
+            if target.filters.sources:
+                statement = statement.where(Call.source_id.in_(target.filters.sources))
+            calls = list((await session.scalars(statement)).all())
+            truncated = len(calls) > MAX_BACKFILL_CALLS
+            calls = calls[:MAX_BACKFILL_CALLS]
+            ids = [call.id for call in calls]
+            tones: dict[UUID, list[CallToneSet]] = {}
+            for row in (
+                await session.scalars(select(CallToneSet).where(CallToneSet.call_id.in_(ids)))
+            ).all():
+                tones.setdefault(row.call_id, []).append(row)
+            sizes: dict[UUID, list[Recording]] = {}
+            for recording in (
+                await session.scalars(select(Recording).where(Recording.call_id.in_(ids)))
+            ).all():
+                sizes.setdefault(recording.call_id, []).append(recording)
+            existing = set(
+                (
+                    await session.scalars(
+                        select(ArchiveJob.call_id).where(
+                            ArchiveJob.target_id == target_id, ArchiveJob.call_id.in_(ids)
+                        )
+                    )
+                ).all()
+            )
+            selected: list[Call] = []
+            counts = {"existing": 0, "filtered": 0, "offloaded": 0}
+            total = 0
+            for call in calls:
+                recordings = sizes.get(call.id, [])
+                if not recordings:
+                    continue
+                if call.id in existing:
+                    counts["existing"] += 1
+                    continue
+                if not _matches(target, _backfill_facts(call, tones.get(call.id, []))):
+                    counts["filtered"] += 1
+                    continue
+                if any(
+                    row.archived_at is not None and row.archived_target_id != target_id
+                    for row in recordings
+                ):
+                    counts["offloaded"] += 1
+                    continue
+                selected.append(call)
+                total += sum(row.size_bytes for row in recordings)
+            if apply:
+                session.add_all(
+                    ArchiveJob(
+                        call_id=call.id,
+                        target_id=target_id,
+                        status="pending",
+                        attempts=0,
+                        next_attempt_at=now,
+                        created_at=now,
+                        updated_at=now,
+                        bytes_uploaded=0,
+                    )
+                    for call in selected
+                )
+                await session.commit()
+        if apply:
+            self._wake.set()
+        return {
+            "target_id": target_id,
+            "calls": len(selected),
+            "bytes": total,
+            **counts,
+            "truncated": truncated,
+            "queued": len(selected) if apply else 0,
+        }
 
     async def _put_verified(
         self,
@@ -495,6 +877,49 @@ class ArchiveService:
                 hashlib.sha256(body).hexdigest(),
                 "application/x-ndjson",
             )
+
+
+def _mark_archived(marks: _Marks, target_id: str, now: datetime) -> None:
+    """Record verified offload uploads; the first offload target to verify a recording wins."""
+    for row, key, digest in marks:
+        if row.archived_at is None:
+            row.archived_target_id, row.archived_key = target_id, key
+            row.archived_sha256, row.archived_at = digest, now
+
+
+def _backfill_facts(call: Call, tones: list[CallToneSet]) -> CallFacts:
+    """Return the facts target filters need; CAD and transcript do not affect matching."""
+    return CallFacts(
+        call_id=str(call.id),
+        source_id=call.source_id,
+        status=call.status,
+        drill=bool(call.drill),
+        started_at=as_utc(call.started_at),
+        tone_sets=[
+            ToneSetFacts(
+                toneset_id=row.toneset_id,
+                detected_at=as_utc(row.detected_at),
+                matched_frequencies_hz=[],
+                agency_id=row.agency_id,
+                agency_name=row.agency_name,
+                agency_kind=row.agency_kind,
+            )
+            for row in tones
+        ],
+        cad_incidents=[],
+        transcript=None,
+    )
+
+
+def redact_target(target: ArchiveTarget, value: str | None) -> str | None:
+    """Bound an error and strip every credential of ``target`` from it."""
+    text = bounded_error(value)
+    if text is None:
+        return None
+    for name, item in target.model_dump().items():
+        if is_secret_key(name) and isinstance(item, str) and len(item) >= MIN_SECRET_LENGTH:
+            text = text.replace(item, "[REDACTED]")
+    return text
 
 
 def event_call_id(event: object) -> object:

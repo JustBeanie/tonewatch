@@ -49,6 +49,19 @@ type HealthData = {
         invalid_total: number;
         active_incidents: number;
     }>;
+    archive?: Array<{
+        id: string;
+        name: string;
+        type: string;
+        enabled: boolean;
+        retention: string;
+        queue_depth: number;
+        bytes_pending: number;
+        oldest_pending_age_s: number | null;
+        last_success_at: string | null;
+        last_error: string | null;
+        consecutive_failures: number;
+    }>;
     build: { version: string; build: string | null; uptime_s: number };
 };
 
@@ -234,6 +247,39 @@ export function Health() {
                         ))}
                     </tbody>
                 </table>
+            </section>
+            <section className="card">
+                <h2>Archive targets</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Target</th>
+                            <th>Queued</th>
+                            <th>Bytes pending</th>
+                            <th>Oldest pending</th>
+                            <th>Last success</th>
+                            <th>Last error</th>
+                            <th>Consecutive failures</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {(health?.archive ?? []).map((target) => (
+                            <tr key={target.id} data-testid={`health-archive-${target.id}`}>
+                                <th scope="row">
+                                    {target.name}
+                                    {target.enabled ? "" : " (disabled)"}
+                                </th>
+                                <td>{display(target.queue_depth)}</td>
+                                <td>{formatBytes(target.bytes_pending)}</td>
+                                <td>{formatDuration(target.oldest_pending_age_s)}</td>
+                                <td>{display(target.last_success_at)}</td>
+                                <td>{display(target.last_error)}</td>
+                                <td>{display(target.consecutive_failures)}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+                {health?.archive?.length === 0 && <p>No archive targets.</p>}
             </section>
             <section className="card">
                 <h2>CAD feeds</h2>

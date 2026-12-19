@@ -76,6 +76,11 @@ class Recording(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=lambda: datetime.now().astimezone()
     )
+    # Set once an offload target verified the upload; the local file is then deleted.
+    archived_target_id: Mapped[str | None] = mapped_column(String(100))
+    archived_key: Mapped[str | None] = mapped_column(Text)
+    archived_sha256: Mapped[str | None] = mapped_column(String(64))
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class AlertAttempt(Base):
@@ -150,6 +155,28 @@ class ArchiveJob(Base):
     sidecar_sha256: Mapped[str | None] = mapped_column(String(64))
     bytes_uploaded: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     last_error: Mapped[str | None] = mapped_column(Text)
+
+
+class ArchiveAttempt(Base):
+    """One settled archive job run, shown in the delivery log."""
+
+    __tablename__ = "archive_attempts"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    job_id: Mapped[int] = mapped_column(
+        ForeignKey("archive_jobs.id", ondelete="CASCADE"), nullable=False
+    )
+    call_id: Mapped[UUID] = mapped_column(
+        ForeignKey("calls.id", ondelete="CASCADE"), nullable=False
+    )
+    target_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    object_key: Mapped[str | None] = mapped_column(Text)
+    bytes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    status: Mapped[str] = mapped_column(String(12), nullable=False)
+    ok: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
 
 
 class AuditEvent(Base):

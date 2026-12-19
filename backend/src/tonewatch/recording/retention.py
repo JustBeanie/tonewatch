@@ -119,6 +119,17 @@ def safe_recording_path(root: Path, path: Path) -> Path:
     return resolved
 
 
+def _offloaded_ids(rows: list[Recording]) -> set[int]:
+    """Return recordings an archive target holds whose local file is already gone."""
+    return {row.id for row in rows if row.archived_at is not None and not Path(row.path).exists()}
+
+
+def _offload_expired(row: Recording, cutoff: datetime | None) -> bool:
+    created = row.created_at
+    created = created.replace(tzinfo=UTC) if created.tzinfo is None else created
+    return cutoff is not None and created < cutoff
+
+
 class RetentionService:
     def __init__(
         self,
@@ -144,8 +155,12 @@ class RetentionService:
             if self.policy.max_age_days is not None
             else None
         )
-        total = sum(row.size_bytes for row in rows)
-        selected: list[Recording] = []
+        # Offloaded recordings live in an archive, so they use no local disk or count budget.
+        offloaded = _offloaded_ids(rows)
+        total, remaining = (
+            sum(row.size_bytes for row in rows if row.id not in offloaded),
+            len(rows) - len(offloaded),
+        )
         drill_cutoff = datetime.fromtimestamp(self.clock(), UTC) - timedelta(
             hours=self.policy.drill_retention_hours
         )
@@ -162,23 +177,27 @@ class RetentionService:
             )
             < drill_cutoff
         )
+        # Only age and drill retention drop an offloaded row; there is no file to delete.
+        selected = [
+            row
+            for row in rows
+            if row.id in offloaded
+            and (_offload_expired(row, cutoff) or row.call_id in drill_selected)
+        ]
         for row in rows:
             path = Path(row.path)
             safe_recording_path(self.root, path)
+            if row.id in offloaded:
+                continue
             too_old = (
                 cutoff is not None and path.exists() and path.stat().st_mtime < cutoff.timestamp()
             )
             over = (
                 self.policy.max_total_bytes is not None and total > self.policy.max_total_bytes
-            ) or (
-                self.policy.max_count is not None
-                and len(rows) - len(selected) > self.policy.max_count
-            )
-            if too_old or over:
+            ) or (self.policy.max_count is not None and remaining > self.policy.max_count)
+            if too_old or over or row.call_id in drill_selected:
                 selected.append(row)
-                total -= row.size_bytes
-            if row.call_id in drill_selected and row not in selected:
-                selected.append(row)
+                remaining -= 1
                 total -= row.size_bytes
         cad_selected_list: list[tuple[str, str]] = []
         for cad_row in cad_rows:
@@ -227,8 +246,8 @@ class RetentionService:
                 discovered_selected.append((discovered_row.id, safe))
         return RetentionPlan(
             tuple(row.id for row in selected),
-            tuple(Path(row.path) for row in selected),
-            sum(row.size_bytes for row in selected),
+            tuple(Path(row.path) for row in selected if row.id not in offloaded),
+            sum(row.size_bytes for row in selected if row.id not in offloaded),
             tuple(dict.fromkeys([*(row.call_id for row in selected), *drill_selected])),
             cad_selected,
             tuple(item[0] for item in discovered_selected),
