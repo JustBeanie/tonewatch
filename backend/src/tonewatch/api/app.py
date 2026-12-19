@@ -12,6 +12,8 @@ from typing import Any
 
 import structlog
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from starlette.datastructures import Headers
 from starlette.requests import ClientDisconnect
@@ -320,6 +322,14 @@ def create_app(
     @app.exception_handler(Exception)
     async def safe_error(_request: Request, _exc: Exception) -> JSONResponse:
         return JSONResponse({"detail": "internal server error"}, status_code=500)
+
+    @app.exception_handler(RequestValidationError)
+    async def safe_validation_error(_request: Request, exc: RequestValidationError) -> JSONResponse:
+        # The default handler echoes each failing "input", which can carry submitted secrets.
+        errors = [
+            {key: value for key, value in error.items() if key != "input"} for error in exc.errors()
+        ]
+        return JSONResponse({"detail": jsonable_encoder(errors)}, status_code=422)
 
     app.include_router(maintenance_router)
     app.state.maintenance_lock = asyncio.Lock()

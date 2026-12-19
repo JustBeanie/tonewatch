@@ -110,6 +110,9 @@ Evidence-backed gaps from the S1 baseline. Planned work is intentionally scored 
 
 ## S3 STRIDE findings
 - TM-037 — partial: Concurrent or abandoned calibration taps could retain resources or cause a second source/device to be opened. Owner: M15.7.
+- TM-058 — open: The integration copies the raw CAD `incident` dict (which can hold an address) into `call_enriched` event attributes, which the HA recorder keeps beyond ToneWatch's call retention. Owner: ha-tonewatch.
+- TM-059 — open: A LAN host announcing a known `instance_id` moves an existing config entry to itself, and the integration then sends it the API bearer token. Owner: ha-tonewatch.
+- TM-060 — open: The integration builds only `http://` and `ws://` URLs, so the bearer token and live audio cross a standalone LAN in cleartext. Owner: ha-tonewatch.
 
 # ASVS gap register
 
@@ -1042,7 +1045,7 @@ Each gap names the pinned requirement, the unmet condition, and a target milesto
 ## GAP-171 - V15.3.1
 
 - Requirement: Verify that the application only returns the required subset of fields from a data object. For example, it should not return an entire data object, as some individual fields should not be accessible to users.
-- Why unmet: No verified ToneWatch control and regression test currently satisfies this requirement.
+- Why unmet: Closed in S6; checklist row V15.3.1 now cites a fixed control and its regression test.
 - Target milestone: S5
 
 ## GAP-172 - V15.3.3
@@ -1143,7 +1146,7 @@ Each gap names the pinned requirement, the unmet condition, and a target milesto
 ## GAP-193 - V1.3.6
 
 - Requirement: V1.3.6 requires a fully verified SSRF defense for application-initiated requests.
-- Why unmet: No single reviewed evidence and regression pair proves the complete ASVS control.
+- Why unmet: Closed in S6; checklist row V1.3.6 now cites a fixed control and its regression test.
 - Target milestone: S5
 
 ## GAP-194 - V5.1.1

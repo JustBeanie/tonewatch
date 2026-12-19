@@ -6,6 +6,7 @@ import { CallDetail, Calls } from "../src/features/calls/Calls";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { Agencies } from "../src/features/agencies/Agencies";
 import { MapCanvas } from "../src/features/map/MapCanvas";
+import L from "leaflet";
 import { Dashboard } from "../src/features/dashboard/Dashboard";
 
 const request = vi.hoisted(() => vi.fn());
@@ -491,6 +492,16 @@ describe("M16b agency list", () => {
 });
 
 describe("M16b map wrapper", () => {
+    it("loads tiles in CORS mode so require-corp does not block them", () => {
+        const spy = vi.spyOn(L, "tileLayer");
+        render(<MapCanvas tileUrl="https://tiles.example/{z}/{x}/{y}.png" attribution="Tiles" />);
+        expect(spy).toHaveBeenCalledWith(
+            "https://tiles.example/{z}/{x}/{y}.png",
+            expect.objectContaining({ attribution: "Tiles", crossOrigin: "anonymous" }),
+        );
+        spy.mockRestore();
+    });
+
     it("keeps unsupported geometries accessible without drawing them", () => {
         render(
             <MapCanvas

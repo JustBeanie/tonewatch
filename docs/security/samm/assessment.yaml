@@ -494,7 +494,7 @@ entries:
         question: Do you review the application architecture for key security objectives
           on an ad-hoc basis?
         answer: Yes, for some applications
-        rationale: S3 reviews trust boundaries, data flows, stores, external origins, and deployment assumptions against security objectives.
+        rationale: S3 reviews trust boundaries, data flows, stores, external origins, and deployment assumptions against security objectives; S6 repeats this for the Home Assistant integration, the add-on, and the v0.7.0 egress surfaces.
       - level: 2
         question: Do you regularly review the security mechanisms of your architecture?
         answer: 'No'
@@ -507,9 +507,10 @@ entries:
       - docs/security/threat-model/tonewatch.json
       - docs/security/threat-model/README.md
       - backend/tests/unit/test_threat_model.py
+      - docs/security/s6-ha-review.md
     na: false
     na_justification: null
-    assessed_on: '2026-09-10'
+    assessed_on: '2026-12-18'
   - function: Verification
     practice: Architecture Assessment
     stream: Architecture Mitigation
@@ -637,8 +638,10 @@ entries:
     answers:
       - level: 1
         question: Do you manually review the security quality of selected high-risk components?
-        answer: 'No'
-        rationale: The evidence does not demonstrate this higher maturity level.
+        answer: Yes, for some components
+        rationale: The S6 review manually assessed the Home Assistant integration, the add-on
+          manifest, and the archive, Apprise, and transcription egress paths, and fixed each
+          in-repository finding with a regression test.
       - level: 2
         question: Do you perform penetration testing for your applications at regular
           intervals?
@@ -656,9 +659,10 @@ entries:
       - backend/tests/unit/test_s4_security.py
       - .github/workflows/docker.yml
       - docker/zap/rules.tsv
+      - docs/security/s6-ha-review.md
     na: false
     na_justification: null
-    assessed_on: '2026-09-10'
+    assessed_on: '2026-12-18'
   - function: Operations
     practice: Incident Management
     stream: Incident Detection

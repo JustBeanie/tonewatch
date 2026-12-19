@@ -80,7 +80,7 @@
         {"id": "TM-022", "category": "Denial of service", "element": "Auth middleware", "status": "open"},
         {"id": "TM-023", "category": "Elevation of privilege", "element": "Alert dispatcher (M7)", "status": "mitigated"},
         {"id": "TM-024", "category": "Elevation of privilege", "element": "Container", "status": "mitigated"},
-        {"id": "TM-025", "category": "Elevation of privilege", "element": "Supervisor discovery client", "status": "planned"},
+        {"id": "TM-025", "category": "Elevation of privilege", "element": "Supervisor discovery client", "status": "accepted"},
         {"id": "TM-026", "category": "Elevation of privilege", "element": "Alert dispatcher (M7)", "status": "mitigated"},
         {"id": "TM-027", "category": "Elevation of privilege", "element": "Network stream origin", "status": "open"},
         {"id": "TM-028", "category": "Information disclosure", "element": "Supervisor MQTT credentials", "status": "mitigated"},
@@ -112,7 +112,10 @@
         {"id": "TM-054", "category": "Information disclosure", "element": "Stored transcripts and logs", "status": "mitigated"},
         {"id": "TM-055", "category": "Information disclosure", "element": "Archive targets (S3, WebDAV, Google Drive)", "status": "mitigated"},
         {"id": "TM-056", "category": "Tampering / Denial of service", "element": "Archive offload retention", "status": "mitigated"},
-        {"id": "TM-057", "category": "Information disclosure", "element": "Apprise notification egress", "status": "mitigated"}
+        {"id": "TM-057", "category": "Information disclosure", "element": "Apprise notification egress", "status": "mitigated"},
+        {"id": "TM-058", "category": "Information disclosure", "element": "Home Assistant integration event state", "status": "open"},
+        {"id": "TM-059", "category": "Spoofing", "element": "Home Assistant integration zeroconf flow", "status": "open"},
+        {"id": "TM-060", "category": "Information disclosure", "element": "Home Assistant integration transport", "status": "open"}
       ]
     }
   ]
