@@ -5,6 +5,20 @@
         "additionalProperties": false,
         "description": "Thresholds and rate limits for operational (non-page) alerts.",
         "properties": {
+          "archive_backlog_hours": {
+            "default": 6,
+            "exclusiveMinimum": 0.0,
+            "maximum": 720.0,
+            "title": "Archive Backlog Hours",
+            "type": "number"
+          },
+          "archive_failures": {
+            "default": 5,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Archive Failures",
+            "type": "integer"
+          },
           "disk_forecast_days": {
             "default": 7,
             "maximum": 365.0,
@@ -691,6 +705,109 @@
         "title": "AppriseTarget",
         "type": "object"
       },
+      "ArchiveAttemptResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "call_id": {
+            "format": "uuid",
+            "title": "Call Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "integer"
+          },
+          "object_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Object Key"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "target_id": {
+            "title": "Target Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "job_id",
+          "call_id",
+          "target_id",
+          "object_key",
+          "bytes",
+          "status",
+          "ok",
+          "error",
+          "created_at"
+        ],
+        "title": "ArchiveAttemptResponse",
+        "type": "object"
+      },
+      "ArchiveAttemptsResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ArchiveAttemptResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "ArchiveAttemptsResponse",
+        "type": "object"
+      },
       "ArchiveFilters": {
         "additionalProperties": false,
         "description": "Which finished calls one archive target receives; empty lists mean all.",
@@ -732,6 +849,28 @@
           }
         },
         "title": "ArchiveFilters",
+        "type": "object"
+      },
+      "BackfillRequest": {
+        "additionalProperties": false,
+        "description": "A date range of existing calls to queue for one archive target.",
+        "properties": {
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "until": {
+            "format": "date-time",
+            "title": "Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "since",
+          "until"
+        ],
+        "title": "BackfillRequest",
         "type": "object"
       },
       "BackupRequest": {
@@ -1302,6 +1441,14 @@
       },
       "HealthResponse": {
         "properties": {
+          "archive": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Archive",
+            "type": "array"
+          },
           "build": {
             "additionalProperties": true,
             "title": "Build",
@@ -1353,6 +1500,7 @@
           "storage",
           "outputs",
           "cad_feeds",
+          "archive",
           "build"
         ],
         "title": "HealthResponse",
@@ -3759,6 +3907,162 @@
         ]
       }
     },
+    "/api/admin/archive-attempts": {
+      "get": {
+        "description": "List archive attempts newest first, with the same cursor scheme as alert attempts.",
+        "operationId": "archive_attempts_api_admin_archive_attempts_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "call_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Call Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "target_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Target Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ok",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ok"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveAttemptsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Archive Attempts",
+        "tags": [
+          "archive"
+        ]
+      }
+    },
+    "/api/admin/archive-jobs/{job_id}/retry": {
+      "post": {
+        "description": "Requeue a failed, cancelled or skipped archive job from the start.",
+        "operationId": "retry_archive_job_api_admin_archive_jobs__job_id__retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Retry Archive Job Api Admin Archive Jobs  Job Id  Retry Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retry Archive Job",
+        "tags": [
+          "archive"
+        ]
+      }
+    },
     "/api/admin/backup": {
       "post": {
         "description": "Create and stream a temporary archive without retaining it on disk.",
@@ -5178,6 +5482,359 @@
         "summary": "Analyze",
         "tags": [
           "analyze"
+        ]
+      }
+    },
+    "/api/archive-targets": {
+      "get": {
+        "operationId": "list_items_api_archive_targets_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {},
+                  "title": "Response List Items Api Archive Targets Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Items",
+        "tags": [
+          "configuration"
+        ]
+      },
+      "post": {
+        "operationId": "create_item_api_archive_targets_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Payload",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Create Item Api Archive Targets Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Item",
+        "tags": [
+          "configuration"
+        ]
+      }
+    },
+    "/api/archive-targets/{item_id}": {
+      "delete": {
+        "operationId": "delete_item_api_archive_targets__item_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Delete Item Api Archive Targets  Item Id  Delete"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Item",
+        "tags": [
+          "configuration"
+        ]
+      },
+      "get": {
+        "operationId": "get_item_api_archive_targets__item_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Get Item Api Archive Targets  Item Id  Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Item",
+        "tags": [
+          "configuration"
+        ]
+      },
+      "put": {
+        "operationId": "update_item_api_archive_targets__item_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Payload",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Update Item Api Archive Targets  Item Id  Put"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Item",
+        "tags": [
+          "configuration"
+        ]
+      }
+    },
+    "/api/archive-targets/{target_id}/backfill": {
+      "post": {
+        "description": "Queue the previewed calls; calls that already have a job for the target are left alone.",
+        "operationId": "backfill_apply_api_archive_targets__target_id__backfill_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "title": "Target Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackfillRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Backfill Apply Api Archive Targets  Target Id  Backfill Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Backfill Apply",
+        "tags": [
+          "archive"
+        ]
+      }
+    },
+    "/api/archive-targets/{target_id}/backfill/preview": {
+      "post": {
+        "description": "Count the calls and bytes a backfill would queue, without queueing anything.",
+        "operationId": "backfill_preview_api_archive_targets__target_id__backfill_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "title": "Target Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackfillRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Backfill Preview Api Archive Targets  Target Id  Backfill Preview Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Backfill Preview",
+        "tags": [
+          "archive"
+        ]
+      }
+    },
+    "/api/archive-targets/{target_id}/test": {
+      "post": {
+        "description": "Write, verify and delete a probe object; errors come back bounded and redacted.",
+        "operationId": "test_archive_target_api_archive_targets__target_id__test_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "title": "Target Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Test Archive Target Api Archive Targets  Target Id  Test Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Test Archive Target",
+        "tags": [
+          "archive"
         ]
       }
     },

@@ -129,7 +129,12 @@ class Supervisor:
         self.cad_correlation = CadCorrelationService(
             config, bus, session_factory, clock=lambda: datetime.now(UTC)
         )
-        self.archive = ArchiveService(config, bus, session_factory)
+        self.archive = ArchiveService(
+            config,
+            bus,
+            session_factory,
+            recordings_root=settings.recording_path if settings is not None else None,
+        )
         self.transcription = TranscriptionService(config, bus, session_factory)
 
     def _default_cad_client(self, feed: Any) -> Any:
@@ -468,6 +473,7 @@ class Supervisor:
                 {
                     "sources": self.health,
                     "outputs": self.alerts.output_health,
+                    "archive": await self.archive.health(),
                     "disk": disk,
                     "forecast_days": forecast,
                 }

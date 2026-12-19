@@ -33,6 +33,7 @@ from tonewatch.config.models import (
     WebhookTarget,
 )
 from tonewatch.events import (
+    CallArchived,
     CallClosed,
     CallEnriched,
     CallTranscribed,
@@ -211,6 +212,9 @@ class AlertDispatcher:
             if isinstance(event, ToneDiscovered):
                 await self._handle_discovered(event)
                 continue
+            if isinstance(event, CallArchived):
+                await self._handle_archived(event)
+                continue
             if not isinstance(
                 event,
                 (
@@ -279,6 +283,24 @@ class AlertDispatcher:
                 for target in self.config.alert_targets
                 if target.enabled and "tone_discovered" in getattr(target, "events", ())
             ),
+            return_exceptions=True,
+        )
+
+    async def _handle_archived(self, event: CallArchived) -> None:
+        """Publish a verified archive upload so Home Assistant can show "archived to ..."."""
+        payload: dict[str, object] = {
+            "event": "call_archived",
+            "call_id": str(event.call_id),
+            "target_id": event.target_id,
+            "target_name": event.target_name,
+            "target_type": event.target_type,
+            "object_key": event.object_key,
+            "bytes": event.bytes_uploaded,
+            "retention": event.retention,
+            "archived_at": event.archived_at.isoformat(),
+        }
+        await asyncio.gather(
+            *(publisher.publish_archived(payload) for publisher in self._mqtt.values()),
             return_exceptions=True,
         )
 

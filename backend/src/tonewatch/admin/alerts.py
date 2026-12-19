@@ -164,8 +164,33 @@ class AdminAlertEngine:
                 f"Alert target {target_id} has {failures} consecutive failures",
                 {"target_id": target_id, "target_failures": failures},
             )
+        conditions.update(self._archive_conditions(snapshot.get("archive", {})))
         for key, (truth, duration, detail, numbers) in conditions.items():
             await self._evaluate_one(key, truth, duration, detail, numbers, now)
+
+    def _archive_conditions(
+        self, archive: Mapping[str, Mapping[str, Any]]
+    ) -> dict[str, tuple[bool, float, str, dict[str, object]]]:
+        """Archive targets alert on consecutive upload failures and on a stale backlog."""
+        conditions: dict[str, tuple[bool, float, str, dict[str, object]]] = {}
+        for target_id, health in archive.items():
+            failures = int(health.get("consecutive_failures") or 0)
+            conditions[f"archive_failures:{target_id}"] = (
+                failures >= self.config.archive_failures,
+                0,
+                f"Archive target {target_id} has {failures} consecutive failures",
+                {"target_id": target_id, "archive_failures": failures},
+            )
+            age = health.get("oldest_pending_age_s")
+            hours = float(age) / HOUR_S if isinstance(age, (int, float)) else None
+            conditions[f"archive_backlog:{target_id}"] = (
+                hours is not None and hours >= self.config.archive_backlog_hours,
+                0,
+                f"Archive target {target_id} has a backlog older than "
+                f"{self.config.archive_backlog_hours:g} hours",
+                {"target_id": target_id, "oldest_pending_hours": hours},
+            )
+        return conditions
 
     async def _evaluate_one(  # noqa: PLR0913,PLR0917 -- condition evaluation needs its complete payload.
         self,

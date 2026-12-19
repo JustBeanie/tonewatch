@@ -664,6 +664,8 @@ class AdminAlertsConfig(FrozenModel):
     disk_used_pct: float = Field(default=90, ge=50, le=99)
     disk_forecast_days: float = Field(default=7, ge=1, le=365)
     target_failures: int = Field(default=5, ge=2, le=100)
+    archive_failures: int = Field(default=5, ge=1, le=100)
+    archive_backlog_hours: float = Field(default=6, gt=0, le=720)
     squelch_stuck_open: bool = True
     realtime_factor_min: float = Field(default=1.5, ge=1.0, le=10)
     realtime_factor_min_s: float = Field(default=300, ge=30, le=3600)
@@ -800,13 +802,6 @@ class ArchiveTargetBase(FrozenModel):
     max_age_hours: float = Field(default=72, gt=0, le=720)
 
     _path_template = field_validator("path_template")(_validate_archive_template)
-
-    @field_validator("retention")
-    @classmethod
-    def copy_only(cls, value: str) -> str:
-        if value != "copy":
-            raise ValueError("retention 'offload' is not available yet; use 'copy'")
-        return value
 
 
 def _check_archive_endpoint(name: str, url: str, *, insecure_http: bool, private: bool) -> None:

@@ -27,6 +27,7 @@ export function Shell() {
                             ["/alerts/routing", "Alert routing"],
                             ["/settings", "Settings"],
                             ["/settings/cad-feeds", "CAD feeds"],
+                            ["/settings/archive", "Archive targets"],
                             ["/cad/unmatched-agencies", "Unmatched CAD agencies"],
                             ["/analyze", "Analyze"],
                             ["/admin/health", "Admin · System health"],

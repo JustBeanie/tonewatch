@@ -93,6 +93,20 @@ class CallTranscribed:
 
 
 @dataclass(frozen=True)
+class CallArchived:
+    """A call's recording and sidecar were uploaded to one archive target and verified."""
+
+    call_id: UUID
+    target_id: str
+    target_name: str
+    target_type: str
+    object_key: str
+    bytes_uploaded: int
+    retention: str
+    archived_at: datetime
+
+
+@dataclass(frozen=True)
 class ConfigChanged:
     revision: int
 
@@ -186,6 +200,7 @@ Event = (
     | CallClosed
     | CallEnriched
     | CallTranscribed
+    | CallArchived
     | ConfigChanged
     | ChannelLevel
     | SquelchChanged

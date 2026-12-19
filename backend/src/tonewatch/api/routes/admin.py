@@ -323,6 +323,7 @@ class HealthResponse(BaseModel):
     storage: dict[str, object]
     outputs: list[dict[str, object]]
     cad_feeds: list[dict[str, object]]
+    archive: list[dict[str, object]]
     build: dict[str, object]
 
 
@@ -457,6 +458,7 @@ async def health(request: Request) -> dict[str, object]:
     forecast = storage_forecast(
         cast("int", disk.get("free_bytes", 0)), [(row[0], row[1]) for row in recordings]
     )
+    archive = getattr(supervisor, "archive", None)
     outputs = []
     output_stats = (
         getattr(getattr(supervisor, "alerts", None), "output_health", {}) if supervisor else {}
@@ -514,5 +516,6 @@ async def health(request: Request) -> dict[str, object]:
             }
             for feed in config.cad_feeds
         ],
+        "archive": list((await archive.health()).values()) if archive is not None else [],
         "build": {"version": __version__, "build": None, "uptime_s": time.monotonic() - _STARTED},
     }

@@ -205,6 +205,7 @@ async def metrics(request: Request) -> PlainTextResponse:
         configured_target_ids=(item.id for item in config.alert_targets),
         configured_toneset_ids=(item.id for item in config.tone_sets),
         configured_feed_ids=(item.id for item in config.cad_feeds),
+        configured_archive_ids=(item.id for item in config.archive_targets),
         version=str(cast("dict[str, object]", snapshot.get("build", {})).get("version", "unknown")),
         detections=dict(METRICS_COUNTERS.detections),
         alert_attempts=dict(METRICS_COUNTERS.alert_attempts),

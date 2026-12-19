@@ -309,8 +309,7 @@ def test_path_template_validation(template: str, message: str) -> None:
 
 
 def test_target_config_rules() -> None:
-    with pytest.raises(ValidationError, match="offload' is not available yet"):
-        _target(retention="offload")
+    assert _target(retention="offload").retention == "offload"
     with pytest.raises(ValidationError, match="credentials, a query"):
         _target(endpoint_url="https://user:pw@s3.example.test")
     with pytest.raises(ValidationError, match="allow_insecure_http"):
@@ -658,6 +657,35 @@ async def test_kill_after_audio_put_resumes_without_duplicates(
     assert (await _job(sessions, call_id)).status == "done"
     assert len([item for item in fake_s3.requests if item[0] == "PUT"]) == puts
     assert fake_s3.body(index_key).count(f'"call_id": "{call_id}"'.encode()) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_wake_during_dispatch_is_not_lost(
+    sessions: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service = ArchiveService(
+        _config(_target()), EventBus(), sessions, clock=Clock(STARTED), poll_interval_s=60.0
+    )
+    calls = 0
+    second = asyncio.Event()
+
+    async def dispatch() -> list[asyncio.Task[None]]:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            # A requeue lands after the first dispatch has already queried due jobs.
+            service._wake.set()
+        else:
+            second.set()
+        return []
+
+    monkeypatch.setattr(service, "dispatch", dispatch)
+    await service.start()
+    try:
+        async with asyncio.timeout(2):
+            await second.wait()
+    finally:
+        await service.stop()
 
 
 @pytest.mark.asyncio

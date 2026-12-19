@@ -16,6 +16,7 @@ import { Analyze } from "../features/analyze/Analyze";
 import { Agencies } from "../features/agencies/Agencies";
 import { AgencyForm } from "../features/agencies/AgencyForm";
 import { CadFeeds, UnmatchedCadAgencies } from "../features/cad/CadFeeds";
+import { ArchiveTargets } from "../features/archive/ArchiveTargets";
 
 const MapPage = lazy(() =>
     import("../features/map/MapPage").then(({ MapPage }) => ({ default: MapPage })),
@@ -121,6 +122,7 @@ export function Router() {
                     <Route path="/alerts/routing" element={<Routing />} />
                     <Route path="/settings" element={<Settings />} />
                     <Route path="/settings/cad-feeds" element={<CadFeeds />} />
+                    <Route path="/settings/archive" element={<ArchiveTargets />} />
                     <Route path="/cad/unmatched-agencies" element={<UnmatchedCadAgencies />} />
                     <Route path="/analyze" element={<Analyze />} />
                     <Route path="/admin/health" element={<Health />} />

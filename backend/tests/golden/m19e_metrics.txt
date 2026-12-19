@@ -16,6 +16,14 @@
 # TYPE tonewatch_db_size_bytes gauge
 # HELP tonewatch_cad_feed_connected ToneWatch cad_feed_connected
 # TYPE tonewatch_cad_feed_connected gauge
+# HELP tonewatch_archive_queue_depth ToneWatch archive_queue_depth
+# TYPE tonewatch_archive_queue_depth gauge
+# HELP tonewatch_archive_bytes_pending ToneWatch archive_bytes_pending
+# TYPE tonewatch_archive_bytes_pending gauge
+# HELP tonewatch_archive_oldest_pending_seconds ToneWatch archive_oldest_pending_seconds
+# TYPE tonewatch_archive_oldest_pending_seconds gauge
+# HELP tonewatch_archive_consecutive_failures ToneWatch archive_consecutive_failures
+# TYPE tonewatch_archive_consecutive_failures gauge
 # HELP tonewatch_build_info ToneWatch build_info
 # TYPE tonewatch_build_info gauge
 tonewatch_detections_total{toneset_id="fixture-tone"} 0

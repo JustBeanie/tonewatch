@@ -62,6 +62,7 @@ async def test_m19a_g_health_auth_schema_nulls_and_secret_free() -> None:
                 "outputs",
                 "cad_feeds",
                 "build",
+                "archive",
             }
             assert set(body["storage"]) == {
                 "recordings_bytes",

@@ -26,6 +26,7 @@ def render_metrics(
     configured_target_ids: Iterable[str] = (),
     configured_toneset_ids: Iterable[str] = (),
     configured_feed_ids: Iterable[str] = (),
+    configured_archive_ids: Iterable[str] = (),
     version: str = "unknown",
     detections: dict[str, int] | None = None,
     alert_attempts: dict[tuple[str, str, str], int] | None = None,
@@ -47,6 +48,10 @@ def render_metrics(
         "tonewatch_disk_free_bytes": "gauge",
         "tonewatch_db_size_bytes": "gauge",
         "tonewatch_cad_feed_connected": "gauge",
+        "tonewatch_archive_queue_depth": "gauge",
+        "tonewatch_archive_bytes_pending": "gauge",
+        "tonewatch_archive_oldest_pending_seconds": "gauge",
+        "tonewatch_archive_consecutive_failures": "gauge",
         "tonewatch_build_info": "gauge",
     }
     for name, kind in metric_types.items():
@@ -119,5 +124,25 @@ def render_metrics(
         )
         for feed_id in sorted(feeds)
     )
+    archive = {str(item["id"]): item for item in snapshot.get("archive", [])}
+    for target_id in sorted(set(configured_archive_ids)):
+        item = archive.get(target_id, {})
+        labels: dict[str, object] = {"target_id": target_id}
+        lines.extend(
+            (
+                _line("tonewatch_archive_queue_depth", item.get("queue_depth") or 0, labels),
+                _line("tonewatch_archive_bytes_pending", item.get("bytes_pending") or 0, labels),
+                _line(
+                    "tonewatch_archive_oldest_pending_seconds",
+                    item.get("oldest_pending_age_s") or 0,
+                    labels,
+                ),
+                _line(
+                    "tonewatch_archive_consecutive_failures",
+                    item.get("consecutive_failures") or 0,
+                    labels,
+                ),
+            )
+        )
     lines.append(_line("tonewatch_build_info", 1, {"version": version}))
     return "".join(lines)
