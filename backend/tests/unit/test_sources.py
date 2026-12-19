@@ -2,6 +2,7 @@
 
 import asyncio
 import threading
+import warnings
 import wave
 from collections.abc import Generator
 from contextlib import closing
@@ -9,6 +10,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import numpy as np
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -504,3 +506,60 @@ def test_load_sounddevice_returns_the_real_module() -> None:
 
     module = object()
     assert load_sounddevice(lambda _name: module) is module
+
+
+def test_soundcard_reshapes_raw_buffers_without_the_shape_setter(monkeypatch) -> None:
+    devices = [
+        {"name": "USB Radio", "hostapi": 0, "max_input_channels": 2, "default_samplerate": 16000}
+    ]
+    monkeypatch.setattr("tonewatch.sources.soundcard.sd.query_devices", lambda: devices)
+    monkeypatch.setattr("tonewatch.sources.soundcard.sd.query_hostapis", lambda: [{"name": "ALSA"}])
+    opened: dict[str, object] = {}
+
+    class RawStream:
+        def __init__(self, **kwargs: object) -> None:
+            opened.update(kwargs)
+
+        def start(self) -> None:
+            pass
+
+        def stop(self) -> None:
+            pass
+
+        def close(self) -> None:
+            pass
+
+    async def run() -> np.ndarray:
+        source = SoundcardAudioSource(
+            SoundcardConfig(id="card", name="card", device="usb", channel="mix"),
+            stream_factory=RawStream,
+        )
+        await source.open()
+        interleaved = np.arange(8, dtype=np.float32)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            # A RawInputStream callback receives a read-only C buffer, not an ndarray.
+            source._callback(memoryview(interleaved.tobytes()), 4, None, None)
+        await asyncio.sleep(0)
+        block = source._queue.get_nowait()
+        await source.close()
+        return block
+
+    block = asyncio.run(run())
+    assert opened["channels"] == 2
+    assert opened["dtype"] == "float32"
+    assert block.shape == (4, 2)
+    assert block.flags.writeable
+    np.testing.assert_array_equal(block[:, 0], [0, 2, 4, 6])
+    np.testing.assert_array_equal(block[:, 1], [1, 3, 5, 7])
+
+
+@pytest.mark.allow_real_audio  # only inspects the default factory; nothing is opened
+def test_soundcard_defaults_to_the_raw_stream() -> None:
+    import inspect
+
+    from tonewatch.sources import soundcard
+
+    default = inspect.signature(SoundcardAudioSource).parameters["stream_factory"].default
+    # == rather than is: on hosts without PortAudio this is a fresh bound method per access.
+    assert default == soundcard.sd.RawInputStream

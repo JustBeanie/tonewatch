@@ -32,6 +32,8 @@ def run_migrations() -> None:
     try:
         offline = context.is_offline_mode()
     except (AttributeError, NameError):
+        # Outside a migration run Alembic's context proxy raises NameError before any run has
+        # installed it, and AttributeError after a run has reset it to None.
         return
     if offline:
         run_migrations_offline()
