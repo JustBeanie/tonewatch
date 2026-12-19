@@ -732,6 +732,21 @@ class ArchiveTargetBase(FrozenModel):
         return value
 
 
+def _check_archive_endpoint(name: str, url: str, *, insecure_http: bool, private: bool) -> None:
+    """Apply the outbound SSRF policy to an archive endpoint URL."""
+    parts = urlsplit(url)
+    if parts.username or parts.password or parts.query or parts.fragment:
+        raise ValueError(f"{name} may not contain credentials, a query, or a fragment")
+    schemes = frozenset({"https", "http"} if insecure_http else {"https"})
+    try:
+        validate_url(url, schemes=schemes, allow_private=private)
+    except (UnsafeURL, ValueError) as exc:
+        raise ValueError(
+            f"{name} is not allowed: {exc}; private-range endpoints need "
+            "allow_private_endpoint=true and http needs allow_insecure_http=true"
+        ) from exc
+
+
 class S3ArchiveTarget(ArchiveTargetBase):
     """An S3-compatible bucket (AWS, MinIO, Cloudflare R2, Backblaze B2)."""
 
@@ -749,25 +764,109 @@ class S3ArchiveTarget(ArchiveTargetBase):
 
     @model_validator(mode="after")
     def safe_endpoint(self) -> "S3ArchiveTarget":
-        if self.endpoint_url is None:
-            return self
-        parts = urlsplit(self.endpoint_url)
-        if parts.username or parts.password or parts.query or parts.fragment:
-            raise ValueError("endpoint_url may not contain credentials, a query, or a fragment")
-        schemes = frozenset({"https", "http"} if self.allow_insecure_http else {"https"})
-        try:
-            validate_url(
-                self.endpoint_url, schemes=schemes, allow_private=self.allow_private_endpoint
+        if self.endpoint_url is not None:
+            _check_archive_endpoint(
+                "endpoint_url",
+                self.endpoint_url,
+                insecure_http=self.allow_insecure_http,
+                private=self.allow_private_endpoint,
             )
-        except (UnsafeURL, ValueError) as exc:
-            raise ValueError(
-                f"endpoint_url is not allowed: {exc}; private-range endpoints need "
-                "allow_private_endpoint=true and http needs allow_insecure_http=true"
-            ) from exc
         return self
 
 
-ArchiveTarget = Annotated[S3ArchiveTarget, Field(discriminator="type")]
+_ARCHIVE_FOLDER = re.compile(r"^[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*$")
+
+
+def _validate_archive_folder(value: str) -> str:
+    """Accept an empty or relative, path-safe folder without '.' or '..' segments."""
+    if value and (
+        not _ARCHIVE_FOLDER.match(value) or any(part in {".", ".."} for part in value.split("/"))
+    ):
+        raise ValueError("folder must be relative and use only A-Z, a-z, 0-9, '.', '_', '-', '/'")
+    return value
+
+
+class WebDavArchiveTarget(ArchiveTargetBase):
+    """A WebDAV collection (Nextcloud, ownCloud, NAS) reached with an app password."""
+
+    # Validation errors must never echo the submitted app password.
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
+
+    type: Literal["webdav"] = "webdav"
+    url: str = Field(min_length=1, max_length=2048)
+    username: str = Field(min_length=1, max_length=256)
+    app_password: str = Field(min_length=1, max_length=512)
+    base_path: str = Field(default="", max_length=300)
+    allow_private_endpoint: bool = False
+    allow_insecure_http: bool = False
+
+    _base_path = field_validator("base_path")(_validate_archive_folder)
+
+    @model_validator(mode="after")
+    def safe_endpoint(self) -> "WebDavArchiveTarget":
+        _check_archive_endpoint(
+            "url",
+            self.url,
+            insecure_http=self.allow_insecure_http,
+            private=self.allow_private_endpoint,
+        )
+        return self
+
+
+GDRIVE_SERVICE_ACCOUNT_FIELDS = ("client_email", "private_key")
+
+
+class GDriveArchiveTarget(ArchiveTargetBase):
+    """A Google Drive folder, reached with a service account or an OAuth refresh token."""
+
+    # Validation errors must never echo submitted keys or tokens.
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
+
+    type: Literal["gdrive"] = "gdrive"
+    auth: Literal["service_account", "refresh_token"] = "service_account"
+    service_account_json: str | None = Field(default=None, max_length=16384)
+    client_id: str | None = Field(default=None, max_length=512)
+    client_secret: str | None = Field(default=None, max_length=512)
+    refresh_token: str | None = Field(default=None, max_length=2048)
+    shared_drive_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{1,200}$")
+    parent_folder_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{1,200}$")
+    folder: str = Field(default="ToneWatch", max_length=300)
+
+    _folder = field_validator("folder")(_validate_archive_folder)
+
+    @model_validator(mode="after")
+    def credentials_for_auth(self) -> "GDriveArchiveTarget":
+        if self.auth == "refresh_token":
+            if not (self.client_id and self.client_secret and self.refresh_token):
+                raise ValueError(
+                    "refresh_token auth needs client_id, client_secret and refresh_token"
+                )
+            return self
+        if not self.service_account_json:
+            raise ValueError("service_account auth needs service_account_json")
+        if self.shared_drive_id is None:
+            raise ValueError("service accounts have no Drive storage; set shared_drive_id")
+        if self.service_account_json == "[REDACTED]":
+            return self  # The masked placeholder of a GET/PUT round trip; restored on save.
+        try:
+            key = json.loads(self.service_account_json)
+        except ValueError:
+            raise ValueError("service_account_json is not valid JSON") from None
+        if (
+            not isinstance(key, dict)
+            or key.get("type") != "service_account"
+            or not all(isinstance(key.get(name), str) for name in GDRIVE_SERVICE_ACCOUNT_FIELDS)
+        ):
+            raise ValueError(
+                "service_account_json must be a service account key with client_email "
+                "and private_key"
+            )
+        return self
+
+
+ArchiveTarget = Annotated[
+    S3ArchiveTarget | WebDavArchiveTarget | GDriveArchiveTarget, Field(discriminator="type")
+]
 
 
 def _validate_archive_references(config: "AppConfig") -> None:

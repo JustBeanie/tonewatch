@@ -44,6 +44,8 @@ _SENSITIVE_LOG_WORDS = (
     "private_key",
     "api_key",
     "secret_access_key",
+    "client_secret",
+    "service_account_json",
 )
 _QUERY = re.compile(r"(\S+?)\?[^\s\"]*")
 _TOKEN_QUERY = re.compile(r"([?&]t=)[^\s\"&]*")

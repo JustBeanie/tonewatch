@@ -35,7 +35,7 @@ class PutResult:
 
 
 class ArchiveBackend(Protocol):
-    """Operations every archive backend provides (S3 now; WebDAV and Drive later)."""
+    """Operations every archive backend provides (S3, WebDAV and Google Drive)."""
 
     async def put(self, key: str, body: bytes, *, content_type: str, sha256: str) -> PutResult:
         """Create or overwrite ``key`` and record ``sha256`` as object metadata."""
@@ -58,6 +58,15 @@ class ArchiveBackend(Protocol):
 
 def build_backend(target: ArchiveTarget) -> ArchiveBackend:
     """Construct the backend for one configured target."""
+    # Backends load on demand, so an install without Drive targets never imports its code.
+    if target.type == "webdav":
+        from tonewatch.archive.webdav import WebDavBackend  # noqa: PLC0415 -- on demand.
+
+        return WebDavBackend(target)
+    if target.type == "gdrive":
+        from tonewatch.archive.gdrive import GDriveBackend  # noqa: PLC0415 -- on demand.
+
+        return GDriveBackend(target)
     from tonewatch.archive.s3 import S3Backend  # noqa: PLC0415 -- backends load on demand.
 
     return S3Backend(target)

@@ -11,7 +11,8 @@ from urllib.parse import unquote
 import httpx
 import pytest
 
-from tonewatch.archive import s3
+from archive_fakes import FakeDrive, FakeWebDav, fake_archive_getaddrinfo
+from tonewatch.archive import gdrive, httpclient, s3, webdav
 from tonewatch.integrations.zeroconf import ZeroconfAdvertiser
 from tonewatch.sources import soundcard
 
@@ -157,5 +158,42 @@ def fake_s3(monkeypatch: pytest.MonkeyPatch) -> FakeS3:
     monkeypatch.setattr(s3, "resolve_and_validate", resolve)
     monkeypatch.setattr(
         s3.S3Backend, "transport_factory", lambda: httpx.MockTransport(fake.handler)
+    )
+    return fake
+
+
+def _route_archive_http(monkeypatch: pytest.MonkeyPatch) -> None:
+    original = httpclient.resolve_and_validate
+
+    async def resolve(value: Any, **kwargs: Any) -> Any:
+        if kwargs.get("resolver") is None:
+            kwargs["resolver"] = fake_archive_getaddrinfo
+        return await original(value, **kwargs)
+
+    monkeypatch.setattr(httpclient, "resolve_and_validate", resolve)
+
+
+FAKE_WEBDAV_USER = "archiver"
+FAKE_WEBDAV_PASSWORD = "webdav-app-password-0001"  # noqa: S105 -- invented test credential.
+
+
+@pytest.fixture
+def fake_webdav(monkeypatch: pytest.MonkeyPatch) -> FakeWebDav:
+    """Route WebDavBackend traffic to an in-process fake rooted at /dav."""
+    fake = FakeWebDav("/dav", username=FAKE_WEBDAV_USER, password=FAKE_WEBDAV_PASSWORD)
+    _route_archive_http(monkeypatch)
+    monkeypatch.setattr(
+        webdav.WebDavBackend, "transport_factory", lambda: httpx.MockTransport(fake.handler)
+    )
+    return fake
+
+
+@pytest.fixture
+def fake_drive(monkeypatch: pytest.MonkeyPatch) -> FakeDrive:
+    """Route GDriveBackend traffic to an in-process Drive v3 fake."""
+    fake = FakeDrive()
+    _route_archive_http(monkeypatch)
+    monkeypatch.setattr(
+        gdrive.GDriveBackend, "transport_factory", lambda: httpx.MockTransport(fake.handler)
     )
     return fake

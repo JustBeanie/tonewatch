@@ -130,6 +130,53 @@ jobs:
           print(f"s3 contract: {tests} tests, {skipped} skipped")
           sys.exit(0 if tests >= 3 and skipped == 0 else 1)
           PY
+  webdav-contract:
+    permissions: {contents: read}
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    env:
+      TONEWATCH_TEST_WEBDAV_URL: http://127.0.0.1:8080
+      TONEWATCH_TEST_WEBDAV_USER: tonewatch-ci
+      TONEWATCH_TEST_WEBDAV_PASSWORD: tonewatch-ci-not-a-secret
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with: {persist-credentials: false}
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libportaudio2
+      - run: uv sync --project backend
+      # Service containers cannot pass arguments, so the server starts as a step.
+      # rclone 1.76.1, pinned by its index digest.
+      - name: Start rclone serve webdav
+        run: >-
+          docker run -d --name webdav -p 127.0.0.1:8080:8080 --tmpfs /data
+          rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
+          serve webdav /data --addr :8080
+          --user "$TONEWATCH_TEST_WEBDAV_USER" --pass "$TONEWATCH_TEST_WEBDAV_PASSWORD"
+      - name: Wait for WebDAV
+        run: |
+          for _ in $(seq 60); do
+            curl -fsS -o /dev/null -X PROPFIND -H "Depth: 0" \
+              -u "$TONEWATCH_TEST_WEBDAV_USER:$TONEWATCH_TEST_WEBDAV_PASSWORD" \
+              "$TONEWATCH_TEST_WEBDAV_URL/" && exit 0
+            sleep 2
+          done
+          docker logs webdav
+          exit 1
+      - run: >-
+          uv run --project backend python backend/scripts/run_pytest.py
+          backend/tests/integration/test_archive_webdav_contract.py -v --no-cov -rs
+          --junitxml="$RUNNER_TEMP/webdav-contract.xml"
+      - name: Fail if the contract tests skipped
+        run: |
+          uv run --project backend python - "$RUNNER_TEMP/webdav-contract.xml" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          suite = ET.parse(sys.argv[1]).getroot().find("testsuite")
+          tests, skipped = int(suite.get("tests")), int(suite.get("skipped"))
+          print(f"webdav contract: {tests} tests, {skipped} skipped")
+          sys.exit(0 if tests >= 3 and skipped == 0 else 1)
+          PY
   lint-python:
     permissions: {contents: read}
     timeout-minutes: 10

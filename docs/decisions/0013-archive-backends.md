@@ -89,3 +89,57 @@ models for hundreds of AWS APIs ToneWatch never calls.
   index digest `sha256:6dabb4a2088c9a79908de3bc05f4586c23ad2182c8908e7e3acbf61c1467fb20`
   (read from the Docker Hub registry on 2026-12-18). The upstream `minio/minio`
   repository refused anonymous pulls when this was checked.
+
+## Update: WebDAV and Google Drive (2026-12-18)
+
+Both backends are in-tree clients on `httpx`, like S3. Every request, including
+the fixed Google hosts, goes through `resolve_and_validate` and
+`PinnedIPTransport` (`tonewatch.archive.httpclient`), with redirects off,
+bounded response bodies and secrets stripped from error text.
+
+**WebDAV.** `PUT` creates or overwrites; on `404` or `409` the client sends
+`MKCOL` for each parent from the top (`405` means it already exists) and retries
+once. `PROPFIND` (depth 0) reports existence and `getcontentlength`. The SHA-256
+is verified by streaming a `GET` and hashing it, not by a `PROPPATCH` dead
+property: servers built on Go's `x/net/webdav`, including `rclone serve webdav`,
+refuse custom properties, while `GET` works everywhere. This costs one extra
+download per verify; recordings are a few MB. WebDAV ETags are opaque (often not
+an MD5 of the content), so they are never compared to an MD5.
+
+**Google Drive.** Plain Drive v3 REST: `files.list` by name and parent
+(`trashed = false`), `files.create` for folders, multipart `files.create` for new
+files and multipart `files.update` on the existing file id for overwrites, so a
+key never maps to two files. Folder ids are cached per backend. Delete moves the
+file to the trash, because a Shared Drive content manager cannot delete
+permanently. Verification uses Drive's `size` and `sha256Checksum` ("The SHA256
+checksum associated with this file, if available", Drive v3 `File` resource
+reference). When Drive does not report it, the SHA-256 recorded in
+`appProperties` at upload counts only if Drive's `md5Checksum` of the stored
+content equals the MD5 recorded with it; the upload response's `md5Checksum` is
+also checked against the local MD5.
+
+**Service-account signing.** `cryptography` was not in the lock before this
+change, but its one dependency, `cffi` (with `pycparser`), already ships at
+runtime through `sounddevice`. Measured the same way as above on 2026-12-18:
+
+| Candidate | Resolved versions | Installed bytes | New to ToneWatch |
+|---|---|---:|---|
+| cryptography | cryptography 51.0.1, cffi 2.1.1, pycparser 3.12 | 16,500,516 | 15,378,788 (cryptography only) |
+| google-auth | google-auth 2.63.7, cryptography 51.0.1, pyasn1 0.6.5, pyasn1-modules 0.4.2, cffi, pycparser | 18,642,420 | about 17.5 MB |
+
+ToneWatch adds `cryptography>=51.0.1` directly and signs the RS256 JWT for the
+token exchange itself (about 20 lines). google-auth would add about 2 MB more,
+and ToneWatch would use only its JWT signer: its token refresh runs on its own
+HTTP transports, not the pinned one.
+A pure-Python RSA signer was rejected: it would not be constant-time and would be
+new security-sensitive code. `cryptography` is imported only when a service
+account signs, so S3 and WebDAV installs never load it. The image stays far
+under the 350,000,000-byte budget.
+
+The OAuth refresh-token mode needs no extra dependency. Neither mode uses a
+browser redirect flow.
+
+The CI WebDAV contract job runs `rclone/rclone:1.76.1`, pinned by index digest
+`sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134` (read
+from the Docker Hub registry on 2026-12-18). It starts with `docker run` because
+service containers cannot pass `serve webdav` arguments.
