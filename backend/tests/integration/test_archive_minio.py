@@ -129,7 +129,12 @@ async def test_minio_outbox_upload_is_idempotent(
             )
         )
         await session.commit()
-    service = ArchiveService(AppConfig(archive_targets=[target]), EventBus(), sessions)
+    # Validate with the private placeholder endpoint, then point it at the CI MinIO (see target).
+    placeholder = target.model_copy(update={"endpoint_url": "http://10.0.0.9:9000"})
+    config = AppConfig(archive_targets=[placeholder]).model_copy(
+        update={"archive_targets": [target]}
+    )
+    service = ArchiveService(config, EventBus(), sessions)
     assert await service.enqueue(call_id, source_id="radio", drill=False) == 1
     await service.run_once()
     async with sessions() as session:
