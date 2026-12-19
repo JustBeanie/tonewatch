@@ -1449,7 +1449,7 @@ export interface components {
             /** Alert Targets */
             alert_targets?: (components["schemas"]["MqttTarget"] | components["schemas"]["MeshtasticTarget"] | components["schemas"]["WebhookTarget"] | components["schemas"]["ScriptTarget"] | components["schemas"]["AppriseTarget"])[];
             /** Archive Targets */
-            archive_targets?: components["schemas"]["S3ArchiveTarget"][];
+            archive_targets?: (components["schemas"]["S3ArchiveTarget"] | components["schemas"]["WebDavArchiveTarget"] | components["schemas"]["GDriveArchiveTarget"])[];
             /** Cad Feeds */
             cad_feeds?: components["schemas"]["CadFeed"][];
             discovery?: components["schemas"]["DiscoveryConfig"];
@@ -1770,6 +1770,81 @@ export interface components {
              * @enum {string}
              */
             type: "file";
+        };
+        /**
+         * GDriveArchiveTarget
+         * @description A Google Drive folder, reached with a service account or an OAuth refresh token.
+         */
+        GDriveArchiveTarget: {
+            /**
+             * Auth
+             * @default service_account
+             * @enum {string}
+             */
+            auth: "service_account" | "refresh_token";
+            /** Client Id */
+            client_id?: string | null;
+            /** Client Secret */
+            client_secret?: string | null;
+            /**
+             * Concurrency
+             * @default 2
+             */
+            concurrency: number;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            filters?: components["schemas"]["ArchiveFilters"];
+            /**
+             * Folder
+             * @default ToneWatch
+             */
+            folder: string;
+            /** Id */
+            id: string;
+            /**
+             * Index Jsonl
+             * @default false
+             */
+            index_jsonl: boolean;
+            /**
+             * Max Age Hours
+             * @default 72
+             */
+            max_age_hours: number;
+            /**
+             * Max Attempts
+             * @default 10
+             */
+            max_attempts: number;
+            /** Name */
+            name: string;
+            /** Parent Folder Id */
+            parent_folder_id?: string | null;
+            /**
+             * Path Template
+             * @default {agency}/{yyyy}/{mm}/{dd}/{started_at:%H%M%S}_{tone_set}_{call_id}
+             */
+            path_template: string;
+            /** Refresh Token */
+            refresh_token?: string | null;
+            /**
+             * Retention
+             * @default copy
+             * @enum {string}
+             */
+            retention: "copy" | "offload";
+            /** Service Account Json */
+            service_account_json?: string | null;
+            /** Shared Drive Id */
+            shared_drive_id?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "gdrive";
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -2689,6 +2764,79 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /**
+         * WebDavArchiveTarget
+         * @description A WebDAV collection (Nextcloud, ownCloud, NAS) reached with an app password.
+         */
+        WebDavArchiveTarget: {
+            /**
+             * Allow Insecure Http
+             * @default false
+             */
+            allow_insecure_http: boolean;
+            /**
+             * Allow Private Endpoint
+             * @default false
+             */
+            allow_private_endpoint: boolean;
+            /** App Password */
+            app_password: string;
+            /**
+             * Base Path
+             * @default
+             */
+            base_path: string;
+            /**
+             * Concurrency
+             * @default 2
+             */
+            concurrency: number;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            filters?: components["schemas"]["ArchiveFilters"];
+            /** Id */
+            id: string;
+            /**
+             * Index Jsonl
+             * @default false
+             */
+            index_jsonl: boolean;
+            /**
+             * Max Age Hours
+             * @default 72
+             */
+            max_age_hours: number;
+            /**
+             * Max Attempts
+             * @default 10
+             */
+            max_attempts: number;
+            /** Name */
+            name: string;
+            /**
+             * Path Template
+             * @default {agency}/{yyyy}/{mm}/{dd}/{started_at:%H%M%S}_{tone_set}_{call_id}
+             */
+            path_template: string;
+            /**
+             * Retention
+             * @default copy
+             * @enum {string}
+             */
+            retention: "copy" | "offload";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "webdav";
+            /** Url */
+            url: string;
+            /** Username */
+            username: string;
         };
         /** WebhookTarget */
         WebhookTarget: {

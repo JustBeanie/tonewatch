@@ -120,3 +120,39 @@ documented unavailable or unhealthy state after the bounded threshold, and
 returns to healthy after input resumes without repeated transition spam.
 
 Result: [ ]
+
+## Google Drive archive
+
+The Drive backend is tested in CI against an in-process fake of the Drive v3
+API. Run this once against real Google Drive before a release that changes it.
+Use a test Google account and a test Shared Drive with no real recordings.
+
+Steps:
+
+1. In a test Google Cloud project, enable the Google Drive API and create a
+   service account with a JSON key.
+2. Create a Shared Drive, add the service account's email as a Content manager,
+   and copy the Shared Drive id from its URL.
+3. Add a `gdrive` entry to `archive_targets` through `PUT /api/config` with
+   `auth: service_account`, the key JSON as `service_account_json`, the Shared
+   Drive id as `shared_drive_id`, and the default `folder: ToneWatch`.
+4. Replay a short test recording so one call finishes, and wait for its archive
+   job to reach `done`.
+5. In the Drive UI, open `ToneWatch/<agency>/<yyyy>/<mm>/<dd>/` and check that the
+   recording and its `.json` sidecar are there, and that the sidecar's `sha256`
+   matches `sha256sum` of the downloaded recording.
+6. Trigger a late CAD enrichment (or requeue the job) and confirm the `.json`
+   file keeps the same file id (same sharing link) and that no second file with
+   the same name appears.
+7. Repeat steps 3 to 5 with `auth: refresh_token`, using an OAuth desktop-app
+   client id, client secret and a refresh token for a test account, without
+   `shared_drive_id` (files go to My Drive).
+8. Delete the service account key in Google Cloud and finish one more call.
+
+Expected results: uploads create each folder once; overwrites keep one file
+per name; jobs reach `done` only after Drive's checksums match; the deleted key
+fails with a non-retryable
+`invalid_grant` error that contains no key material; `GET /api/config`, the
+export and the support bundle show `[REDACTED]` for every Drive secret.
+
+Result: [ ]

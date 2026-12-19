@@ -316,7 +316,7 @@ def test_target_config_rules() -> None:
         with pytest.raises(ValidationError, match=f"missing {label} nope"):
             _config(_target(filters=filters))
     with pytest.raises(ValidationError, match="does not match any of the expected tags"):
-        AppConfig.model_validate({"archive_targets": [{"type": "webdav", "id": "x"}]})
+        AppConfig.model_validate({"archive_targets": [{"type": "ftp", "id": "x"}]})
 
 
 def test_codec_and_media_type_helpers() -> None:

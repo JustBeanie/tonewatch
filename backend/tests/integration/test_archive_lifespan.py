@@ -112,7 +112,8 @@ async def test_archive_secret_is_masked_everywhere(tmp_path: Path, fake_s3: Fake
             put = await client.put("/api/config", headers=headers, json=got.json())
             assert put.status_code == 200, put.text
             stored = ConfigStore(tmp_path).load()
-            assert stored.archive_targets[0].secret_access_key == SECRET
+            saved = stored.archive_targets[0]
+            assert isinstance(saved, S3ArchiveTarget) and saved.secret_access_key == SECRET
             exported = await client.get("/api/admin/config/export?format=json", headers=headers)
             assert exported.status_code == 200 and SECRET not in exported.text
             bundle = await client.post("/api/admin/support-bundle", headers=headers)

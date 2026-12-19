@@ -455,13 +455,21 @@
             "items": {
               "discriminator": {
                 "mapping": {
-                  "s3": "#/components/schemas/S3ArchiveTarget"
+                  "gdrive": "#/components/schemas/GDriveArchiveTarget",
+                  "s3": "#/components/schemas/S3ArchiveTarget",
+                  "webdav": "#/components/schemas/WebDavArchiveTarget"
                 },
                 "propertyName": "type"
               },
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/S3ArchiveTarget"
+                },
+                {
+                  "$ref": "#/components/schemas/WebDavArchiveTarget"
+                },
+                {
+                  "$ref": "#/components/schemas/GDriveArchiveTarget"
                 }
               ]
             },
@@ -1100,6 +1108,173 @@
           "path"
         ],
         "title": "FileSource",
+        "type": "object"
+      },
+      "GDriveArchiveTarget": {
+        "additionalProperties": false,
+        "description": "A Google Drive folder, reached with a service account or an OAuth refresh token.",
+        "properties": {
+          "auth": {
+            "default": "service_account",
+            "enum": [
+              "service_account",
+              "refresh_token"
+            ],
+            "title": "Auth",
+            "type": "string"
+          },
+          "client_id": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
+          },
+          "client_secret": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Secret"
+          },
+          "concurrency": {
+            "default": 2,
+            "maximum": 8.0,
+            "minimum": 1.0,
+            "title": "Concurrency",
+            "type": "integer"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/ArchiveFilters"
+          },
+          "folder": {
+            "default": "ToneWatch",
+            "maxLength": 300,
+            "title": "Folder",
+            "type": "string"
+          },
+          "id": {
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "index_jsonl": {
+            "default": false,
+            "title": "Index Jsonl",
+            "type": "boolean"
+          },
+          "max_age_hours": {
+            "default": 72,
+            "exclusiveMinimum": 0.0,
+            "maximum": 720.0,
+            "title": "Max Age Hours",
+            "type": "number"
+          },
+          "max_attempts": {
+            "default": 10,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Max Attempts",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "parent_folder_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_-]{1,200}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Folder Id"
+          },
+          "path_template": {
+            "default": "{agency}/{yyyy}/{mm}/{dd}/{started_at:%H%M%S}_{tone_set}_{call_id}",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Path Template",
+            "type": "string"
+          },
+          "refresh_token": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refresh Token"
+          },
+          "retention": {
+            "default": "copy",
+            "enum": [
+              "copy",
+              "offload"
+            ],
+            "title": "Retention",
+            "type": "string"
+          },
+          "service_account_json": {
+            "anyOf": [
+              {
+                "maxLength": 16384,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Account Json"
+          },
+          "shared_drive_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_-]{1,200}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared Drive Id"
+          },
+          "type": {
+            "const": "gdrive",
+            "default": "gdrive",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "GDriveArchiveTarget",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -2990,6 +3165,123 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "WebDavArchiveTarget": {
+        "additionalProperties": false,
+        "description": "A WebDAV collection (Nextcloud, ownCloud, NAS) reached with an app password.",
+        "properties": {
+          "allow_insecure_http": {
+            "default": false,
+            "title": "Allow Insecure Http",
+            "type": "boolean"
+          },
+          "allow_private_endpoint": {
+            "default": false,
+            "title": "Allow Private Endpoint",
+            "type": "boolean"
+          },
+          "app_password": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "App Password",
+            "type": "string"
+          },
+          "base_path": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Base Path",
+            "type": "string"
+          },
+          "concurrency": {
+            "default": 2,
+            "maximum": 8.0,
+            "minimum": 1.0,
+            "title": "Concurrency",
+            "type": "integer"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/ArchiveFilters"
+          },
+          "id": {
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "index_jsonl": {
+            "default": false,
+            "title": "Index Jsonl",
+            "type": "boolean"
+          },
+          "max_age_hours": {
+            "default": 72,
+            "exclusiveMinimum": 0.0,
+            "maximum": 720.0,
+            "title": "Max Age Hours",
+            "type": "number"
+          },
+          "max_attempts": {
+            "default": 10,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Max Attempts",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "path_template": {
+            "default": "{agency}/{yyyy}/{mm}/{dd}/{started_at:%H%M%S}_{tone_set}_{call_id}",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Path Template",
+            "type": "string"
+          },
+          "retention": {
+            "default": "copy",
+            "enum": [
+              "copy",
+              "offload"
+            ],
+            "title": "Retention",
+            "type": "string"
+          },
+          "type": {
+            "const": "webdav",
+            "default": "webdav",
+            "title": "Type",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "url",
+          "username",
+          "app_password"
+        ],
+        "title": "WebDavArchiveTarget",
         "type": "object"
       },
       "WebhookTarget": {
