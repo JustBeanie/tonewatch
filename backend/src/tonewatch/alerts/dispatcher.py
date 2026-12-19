@@ -35,6 +35,7 @@ from tonewatch.config.models import (
 from tonewatch.events import (
     CallClosed,
     CallEnriched,
+    CallTranscribed,
     EventBus,
     FeedHealthChanged,
     RecordingReady,
@@ -211,7 +212,15 @@ class AlertDispatcher:
                 await self._handle_discovered(event)
                 continue
             if not isinstance(
-                event, (ToneDetected, RecordingReady, RecordingStored, CallClosed, CallEnriched)
+                event,
+                (
+                    ToneDetected,
+                    RecordingReady,
+                    RecordingStored,
+                    CallClosed,
+                    CallEnriched,
+                    CallTranscribed,
+                ),
             ):
                 continue
             previous = self._event_chains.get(event.call_id)
@@ -222,7 +231,8 @@ class AlertDispatcher:
                 | RecordingReady
                 | RecordingStored
                 | CallClosed
-                | CallEnriched = event,
+                | CallEnriched
+                | CallTranscribed = event,
             ) -> None:
                 if previous is not None:
                     await asyncio.gather(previous, return_exceptions=True)
@@ -332,7 +342,13 @@ class AlertDispatcher:
         )
 
     async def handle(  # noqa: PLR0915 -- one event transition builds and delivers one ordered payload.
-        self, event: ToneDetected | RecordingReady | RecordingStored | CallClosed | CallEnriched
+        self,
+        event: ToneDetected
+        | RecordingReady
+        | RecordingStored
+        | CallClosed
+        | CallEnriched
+        | CallTranscribed,
     ) -> None:
         """Process one domain event, primarily useful for deterministic tests."""
         phase: str
@@ -340,7 +356,14 @@ class AlertDispatcher:
         test = False
         drill = False
         recording_url: str | None = None
-        if isinstance(event, CallEnriched):
+        fresh = event.call_id not in self._calls
+        if isinstance(event, CallTranscribed):
+            call_id, phase, test, drill = event.call_id, "call_transcribed", event.test, event.drill
+            state = await self._late_state(call_id)
+            state["source_id"] = state.get("source_id") or event.source_id
+            state["agency"] = state.get("agency") or self._agency_for_tone_sets(state["tone_sets"])
+            detected_at = None
+        elif isinstance(event, CallEnriched):
             call_id, phase, test, drill = event.call_id, "call_enriched", event.test, event.drill
             state = self._calls[call_id]
             if not state["tone_sets"] and self.session_factory is not None:
@@ -424,7 +447,20 @@ class AlertDispatcher:
                     "received_at": incident.get("received_at"),
                 }
             )
+        if isinstance(event, CallTranscribed):
+            payload.update(
+                {
+                    "event": "call_transcribed",
+                    "transcript": event.text,
+                    "transcript_engine": event.engine,
+                    "transcript_model": event.model,
+                    "transcript_language": event.language,
+                    "transcribed_at": event.created_at.isoformat(),
+                }
+            )
         await self._fan_out(call_id, phase, deliveries, payload, state)
+        if isinstance(event, CallTranscribed) and fresh:
+            self._calls.pop(call_id, None)
         if isinstance(event, CallClosed):
             # Flush coalescing pre-alerts first so their mesh state is pruned with the call.
             pending = [task for key, task in self._coalescing.items() if key[0] == call_id]
@@ -437,6 +473,21 @@ class AlertDispatcher:
                 state["closed"] = True
         elif isinstance(event, RecordingStored) and state.get("closed"):
             self._calls.pop(call_id, None)
+
+    async def _late_state(self, call_id: UUID) -> dict[str, Any]:
+        """Return a call's alert state, reloading tone sets for a call that already closed."""
+        state = self._calls[call_id]
+        if not state["tone_sets"] and self.session_factory is not None:
+            async with self.session_factory() as session:
+                tone_rows = list(
+                    (
+                        await session.scalars(
+                            select(CallToneSet).where(CallToneSet.call_id == call_id)
+                        )
+                    ).all()
+                )
+            state["tone_sets"] = [row.toneset_id for row in tone_rows]
+        return state
 
     async def _fan_out(
         self,

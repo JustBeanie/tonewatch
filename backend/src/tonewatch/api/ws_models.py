@@ -27,3 +27,10 @@ class CallEnrichedMessage(BaseModel):
 
     type: Literal["call_enriched"] = "call_enriched"
     data: dict[str, object] = Field(default_factory=dict)
+
+
+class CallTranscribedMessage(BaseModel):
+    """Wire shape for a call transcript that arrives after the call closed."""
+
+    type: Literal["call_transcribed"] = "call_transcribed"
+    data: dict[str, object] = Field(default_factory=dict)

@@ -482,3 +482,31 @@ def test_drill_calls_follow_matrix_and_stay_test() -> None:
         assert not dispatcher.output_health
 
     asyncio.run(run())
+
+
+def test_transcribed_phase_routes_with_the_enriched_cell() -> None:
+    hook = WebhookTarget(
+        id="hook",
+        name="Hook",
+        url=AnyUrl("https://hooks.example.test/page"),
+        events=["pre_alert", "call_transcribed"],
+    )
+    legacy = AppConfig(tone_sets=[_tone_set(targets=["hook"])], alert_targets=[hook])
+    # Without a matrix, a target that opted into transcripts still gets them.
+    assert set(plan(legacy, ["page"], "call_transcribed", LOUD_AT)) == {"hook"}
+    enriched = legacy.model_copy(
+        update={
+            "routing": RoutingConfig(
+                matrix=[RoutingCell(tone_set="page", target="hook", phases=["enriched"])]
+            )
+        }
+    )
+    assert set(plan(enriched, ["page"], "call_transcribed", LOUD_AT)) == {"hook"}
+    pre_only = legacy.model_copy(
+        update={
+            "routing": RoutingConfig(
+                matrix=[RoutingCell(tone_set="page", target="hook", phases=["pre_alert"])]
+            )
+        }
+    )
+    assert plan(pre_only, ["page"], "call_transcribed", LOUD_AT) == {}

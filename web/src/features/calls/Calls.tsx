@@ -9,6 +9,14 @@ type Call = {
     source_id: string;
     status: string;
     has_cad?: boolean;
+    has_transcript?: boolean;
+};
+type Transcript = {
+    text: string;
+    engine: string;
+    model?: string | null;
+    language?: string | null;
+    created_at?: string | null;
 };
 type Agency = { id: string; name: string };
 type Detail = Call & {
@@ -20,6 +28,7 @@ type Detail = Call & {
     recordings: { id: number; format: string; url: string }[];
     alert_attempts: Record<string, unknown>[];
     cad_incidents: Incident[];
+    transcript?: Transcript | null;
 };
 export function Calls() {
     const [p, setP] = useSearchParams();
@@ -40,10 +49,16 @@ export function Calls() {
             .catch(() => undefined);
     }, [p]);
     useWsEvents("events", (message) => {
-        if (message.type !== "call_enriched") return;
+        const key =
+            message.type === "call_enriched"
+                ? "has_cad"
+                : message.type === "call_transcribed"
+                  ? "has_transcript"
+                  : undefined;
+        if (!key) return;
         const callId = String(message.data?.call_id ?? "");
         setItems((old) =>
-            old.map((item) => (item.id === callId ? { ...item, has_cad: true } : item)),
+            old.map((item) => (item.id === callId ? { ...item, [key]: true } : item)),
         );
     });
     return (
@@ -56,7 +71,7 @@ export function Calls() {
                     const f = new FormData(e.currentTarget);
                     setP((o) => {
                         const n = new URLSearchParams(o);
-                        ["source", "toneset", "agency_id", "since", "until"].forEach((k) => {
+                        ["source", "toneset", "agency_id", "since", "until", "q"].forEach((k) => {
                             const v = String(f.get(k) || "");
                             v ? n.set(k, v) : n.delete(k);
                         });
@@ -83,6 +98,10 @@ export function Calls() {
                     Tone set
                     <input id="toneset" name="toneset" defaultValue={p.get("toneset") ?? ""} />
                 </label>
+                <label htmlFor="q">
+                    Transcript contains
+                    <input id="q" name="q" type="search" defaultValue={p.get("q") ?? ""} />
+                </label>
                 <label htmlFor="since">
                     From
                     <input id="since" name="since" type="date" />
@@ -100,6 +119,7 @@ export function Calls() {
                             {c.started_at} · {c.source_id} · {c.status}
                         </Link>
                         {c.has_cad ? <span aria-label="CAD incident"> CAD</span> : null}
+                        {c.has_transcript ? <span aria-label="Transcript"> Transcript</span> : null}
                     </p>
                 ))
             ) : (
@@ -119,6 +139,24 @@ export function CallDetail() {
                 .catch(() => undefined);
     }, [id]);
     const incidents = useCallIncidents(id, d?.cad_incidents ?? []);
+    useWsEvents("events", (message) => {
+        if (message.type !== "call_transcribed" || String(message.data?.call_id) !== id) return;
+        const data = message.data ?? {};
+        setD((old) =>
+            old
+                ? {
+                      ...old,
+                      transcript: {
+                          text: String(data.text ?? ""),
+                          engine: String(data.engine ?? ""),
+                          model: (data.model as string | null | undefined) ?? null,
+                          language: (data.language as string | null | undefined) ?? null,
+                          created_at: (data.created_at as string | null | undefined) ?? null,
+                      },
+                  }
+                : old,
+        );
+    });
     if (!d) return <p>Loading call…</p>;
     const r = d.recordings.find((x) => x.format === fmt) || d.recordings[0];
     return (
@@ -137,6 +175,18 @@ export function CallDetail() {
                             callStart={d.started_at}
                         />
                     ))}
+                </section>
+            ) : null}
+            {d.transcript ? (
+                <section aria-label="Transcript">
+                    <h2>Transcript</h2>
+                    <blockquote>{d.transcript.text}</blockquote>
+                    <p>
+                        Machine transcript by {d.transcript.engine}
+                        {d.transcript.model ? ` (${d.transcript.model})` : ""}
+                        {d.transcript.language ? ` · ${d.transcript.language}` : ""}. It may contain
+                        errors; check the recording.
+                    </p>
                 </section>
             ) : null}
             <h2>Matched tone sets</h2>

@@ -47,6 +47,7 @@ _SENSITIVE_LOG_WORDS = (
     "client_secret",
     "service_account_json",
 )
+QUIET_DATABASE_LOGGERS = ("aiosqlite", "sqlalchemy.engine")
 _QUERY = re.compile(r"(\S+?)\?[^\s\"]*")
 _TOKEN_QUERY = re.compile(r"([?&]t=)[^\s\"&]*")
 
@@ -265,6 +266,10 @@ def configure_logging(  # noqa: PLR0913 -- logging configuration keeps explicit 
     root.setLevel(getattr(logging, level.upper(), logging.INFO))
     access_logger = logging.getLogger("uvicorn.access")
     access_logger.addFilter(UvicornAccessQueryFilter())
+    # Database drivers log bound parameters at DEBUG, which would copy call data such as
+    # transcripts and CAD addresses into the logs, so they stay at WARNING at any level.
+    for name in QUIET_DATABASE_LOGGERS:
+        logging.getLogger(name).setLevel(logging.WARNING)
     structlog.configure(
         processors=[
             structlog.contextvars.merge_contextvars,

@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import delete, exists, select
+from sqlalchemy import delete, exists, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tonewatch.storage.models import CadIncident, Call, CallCadIncident, DiscoveredTone, Recording
@@ -245,6 +245,18 @@ class RetentionService:
             path.unlink(missing_ok=True)
         if plan.recording_ids:
             await session.execute(delete(Recording).where(Recording.id.in_(plan.recording_ids)))
+            # A transcript is derived from the audio, so it expires with the recording.
+            await session.execute(
+                update(Call)
+                .where(Call.id.in_(plan.call_ids))
+                .values(
+                    transcript_text=None,
+                    transcript_engine=None,
+                    transcript_model=None,
+                    transcript_language=None,
+                    transcript_created_at=None,
+                )
+            )
         for feed_id, incident_id in plan.cad_ids:
             await session.execute(
                 delete(CadIncident).where(

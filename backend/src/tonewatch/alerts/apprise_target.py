@@ -35,6 +35,7 @@ PHASE_LABELS = {
     "recording_ready": "recording ready",
     "closed": "call closed",
     "call_enriched": "CAD details",
+    "call_transcribed": "transcript",
 }
 _DELIVERED_KEYS = 512
 _CLOUD_MODE_SCHEMES = frozenset({"ntfy", "ntfys"})
@@ -107,6 +108,7 @@ def template_values(payload: dict[str, object], timezone: str | None = None) -> 
         "source": clean(payload.get("source_id") or payload.get("source")),
         "time": when.strftime("%H:%M"),
         "tone_set": tone_set,
+        "transcript": clean(payload.get("transcript")),
     }
 
 
@@ -116,6 +118,8 @@ def body_template(target: AppriseTarget, phase: str) -> str:
         return target.pre_alert_template
     if phase == "call_enriched":
         return target.enriched_template
+    if phase == "call_transcribed":
+        return target.transcribed_template
     return target.final_template
 
 

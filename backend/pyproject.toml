@@ -107,6 +107,9 @@ ignore = ["D203", "D213"]
 "src/tonewatch/alerts/*.py" = ["D", "E501", "N818", "PTH", "PLR0911", "PLR0912", "PLR0913", "PLR0917", "PLR2004", "TRY003", "TRY301", "TC001", "TC003", "SIM105", "S110", "FURB166"]
 # Archive backends raise descriptive, already-redacted ArchiveError messages (TRY003).
 "src/tonewatch/archive/*.py" = ["TRY003", "PLR0913", "PLR0917"]
+# Engines raise bounded, already-redacted TranscriptionError messages (TRY003), and the
+# service takes injectable network seams as keyword arguments (PLR0913).
+"src/tonewatch/transcribe/*.py" = ["TRY003", "PLR0913"]
 "tests/unit/test_m7_alerts.py" = ["E501", "ARG001", "S106", "RET504", "UP037"]
 # DSP: the brief fixes the public constructors' keyword tuning parameters (PLR0913,
 # PLR0917) and the matcher's per-sequence state machine (PLR0912); DSP constants such as

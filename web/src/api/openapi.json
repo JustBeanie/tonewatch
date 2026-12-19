@@ -537,6 +537,9 @@
             "maxItems": 500,
             "title": "Tone Sets",
             "type": "array"
+          },
+          "transcription": {
+            "$ref": "#/components/schemas/TranscriptionConfig"
           }
         },
         "title": "AppConfig",
@@ -568,7 +571,8 @@
                 "pre_alert",
                 "recording_ready",
                 "closed",
-                "call_enriched"
+                "call_enriched",
+                "call_transcribed"
               ],
               "type": "string"
             },
@@ -645,6 +649,12 @@
             "default": "ToneWatch: {agency_short} {tone_set}",
             "maxLength": 2000,
             "title": "Title Template",
+            "type": "string"
+          },
+          "transcribed_template": {
+            "default": "{agency} {tone_set} at {time}: {transcript}",
+            "maxLength": 2000,
+            "title": "Transcribed Template",
             "type": "string"
           },
           "type": {
@@ -1838,7 +1848,8 @@
                 "recording_ready",
                 "closed",
                 "tone_discovered",
-                "call_enriched"
+                "call_enriched",
+                "call_transcribed"
               ],
               "type": "string"
             },
@@ -1932,6 +1943,34 @@
           "name"
         ],
         "title": "MqttTarget",
+        "type": "object"
+      },
+      "OpenAITranscriptionConfig": {
+        "additionalProperties": false,
+        "description": "An OpenAI-compatible ``/v1/audio/transcriptions`` endpoint.",
+        "properties": {
+          "api_key": {
+            "default": "",
+            "maxLength": 512,
+            "title": "Api Key",
+            "type": "string"
+          },
+          "base_url": {
+            "default": "https://api.openai.com",
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Base Url",
+            "type": "string"
+          },
+          "model": {
+            "default": "whisper-1",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "title": "OpenAITranscriptionConfig",
         "type": "object"
       },
       "OrphanApply": {
@@ -2529,7 +2568,8 @@
                 "recording_ready",
                 "closed",
                 "tone_discovered",
-                "call_enriched"
+                "call_enriched",
+                "call_transcribed"
               ],
               "type": "string"
             },
@@ -3101,6 +3141,97 @@
         "title": "ToneSpec",
         "type": "object"
       },
+      "TranscriptionConfig": {
+        "additionalProperties": false,
+        "description": "Optional out-of-process call transcription; off by default.",
+        "properties": {
+          "agency_prompts": {
+            "maxProperties": 500,
+            "patternProperties": {
+              "^[a-z0-9]+(?:-[a-z0-9]+)*$": {
+                "maxLength": 1000,
+                "type": "string"
+              }
+            },
+            "propertyNames": {
+              "minLength": 1
+            },
+            "title": "Agency Prompts",
+            "type": "object"
+          },
+          "allow_insecure_http": {
+            "default": false,
+            "title": "Allow Insecure Http",
+            "type": "boolean"
+          },
+          "allow_private_hosts": {
+            "default": false,
+            "title": "Allow Private Hosts",
+            "type": "boolean"
+          },
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "engine": {
+            "default": "wyoming",
+            "enum": [
+              "wyoming",
+              "openai"
+            ],
+            "title": "Engine",
+            "type": "string"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "max_audio_s": {
+            "default": 120,
+            "exclusiveMinimum": 0.0,
+            "maximum": 600.0,
+            "title": "Max Audio S",
+            "type": "number"
+          },
+          "openai": {
+            "$ref": "#/components/schemas/OpenAITranscriptionConfig"
+          },
+          "prompt": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Prompt",
+            "type": "string"
+          },
+          "queue_size": {
+            "default": 8,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Queue Size",
+            "type": "integer"
+          },
+          "timeout_s": {
+            "default": 60,
+            "exclusiveMinimum": 0.0,
+            "maximum": 600.0,
+            "title": "Timeout S",
+            "type": "number"
+          },
+          "wyoming": {
+            "$ref": "#/components/schemas/WyomingEngineConfig"
+          }
+        },
+        "title": "TranscriptionConfig",
+        "type": "object"
+      },
       "UIPasswordChangeRequest": {
         "description": "Request body for setting or changing the UI password.",
         "properties": {
@@ -3304,7 +3435,8 @@
                 "recording_ready",
                 "closed",
                 "tone_discovered",
-                "call_enriched"
+                "call_enriched",
+                "call_transcribed"
               ],
               "type": "string"
             },
@@ -3351,6 +3483,40 @@
           "url"
         ],
         "title": "WebhookTarget",
+        "type": "object"
+      },
+      "WyomingEngineConfig": {
+        "additionalProperties": false,
+        "description": "A Wyoming speech-to-text server, such as the Home Assistant faster-whisper add-on.",
+        "properties": {
+          "host": {
+            "default": "core-whisper",
+            "maxLength": 253,
+            "minLength": 1,
+            "title": "Host",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "port": {
+            "default": 10300,
+            "maximum": 65535.0,
+            "minimum": 1.0,
+            "title": "Port",
+            "type": "integer"
+          }
+        },
+        "title": "WyomingEngineConfig",
         "type": "object"
       },
       "tonewatch__api__routes__auth__TokenRotationRequest": {
@@ -5724,6 +5890,23 @@
                 }
               ],
               "title": "Until"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
             }
           },
           {

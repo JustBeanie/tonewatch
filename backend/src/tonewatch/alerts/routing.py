@@ -30,6 +30,8 @@ PHASE_GROUPS: dict[str, RoutePhase] = {
     "recording_ready": "final",
     "closed": "final",
     "call_enriched": "enriched",
+    # A transcript is a late follow-up to the call, like CAD enrichment.
+    "call_transcribed": "enriched",
 }
 
 

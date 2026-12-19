@@ -78,7 +78,23 @@
         }
       }
     },
-    "transcript": { "type": ["object", "string", "null"] },
+    "transcript": {
+      "description": "Speech-to-text of the voice after the tones, or null. Transcripts can contain names and addresses, which then follow the remote store's retention, not ToneWatch's.",
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["text", "engine", "model", "language", "created_at"],
+          "properties": {
+            "text": { "type": "string" },
+            "engine": { "enum": ["wyoming", "openai"] },
+            "model": { "type": ["string", "null"] },
+            "language": { "type": ["string", "null"] },
+            "created_at": { "type": ["string", "null"], "format": "date-time" }
+          }
+        }
+      ]
+    },
     "recordings": {
       "type": "array",
       "items": {

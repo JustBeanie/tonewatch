@@ -26,7 +26,9 @@ from tonewatch.dsp.squelch import SquelchConfig
 Slug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$", min_length=1)]
 BoundedString = Annotated[str, StringConstraints(min_length=1, max_length=500)]
 Positive = Annotated[float, Field(gt=0)]
-AlertEvent = Literal["pre_alert", "recording_ready", "closed", "tone_discovered", "call_enriched"]
+AlertEvent = Literal[
+    "pre_alert", "recording_ready", "closed", "tone_discovered", "call_enriched", "call_transcribed"
+]
 DEFAULT_ALERT_EVENTS: tuple[AlertEvent, ...] = ("pre_alert", "recording_ready", "closed")
 
 
@@ -565,7 +567,9 @@ class ScriptTarget(FrozenModel):
 
 AppriseUrl = Annotated[str, StringConstraints(min_length=1, max_length=2048)]
 AppriseTemplate = Annotated[str, StringConstraints(max_length=2000)]
-AppriseEvent = Literal["pre_alert", "recording_ready", "closed", "call_enriched"]
+AppriseEvent = Literal[
+    "pre_alert", "recording_ready", "closed", "call_enriched", "call_transcribed"
+]
 DEFAULT_APPRISE_EVENTS: tuple[AppriseEvent, ...] = ("pre_alert", "recording_ready")
 
 
@@ -587,6 +591,7 @@ class AppriseTarget(FrozenModel):
     pre_alert_template: AppriseTemplate = apprise_policy.DEFAULT_PRE_ALERT_TEMPLATE
     final_template: AppriseTemplate = apprise_policy.DEFAULT_FINAL_TEMPLATE
     enriched_template: AppriseTemplate = apprise_policy.DEFAULT_ENRICHED_TEMPLATE
+    transcribed_template: AppriseTemplate = apprise_policy.DEFAULT_TRANSCRIBED_TEMPLATE
     include_audio: bool = False
     allow_private_hosts: bool = False
     min_interval_s: float = Field(default=0, ge=0)
@@ -622,7 +627,13 @@ class AppriseTarget(FrozenModel):
         """Return the configured URLs, or none while only the masked placeholder is held."""
         return list(self.url_secrets) if isinstance(self.url_secrets, list) else []
 
-    @field_validator("title_template", "pre_alert_template", "final_template", "enriched_template")
+    @field_validator(
+        "title_template",
+        "pre_alert_template",
+        "final_template",
+        "enriched_template",
+        "transcribed_template",
+    )
     @classmethod
     def known_placeholders(cls, value: str) -> str:
         return apprise_policy.check_template(value)
@@ -664,6 +675,72 @@ class DrillConfig(FrozenModel):
     """Retention for synthetic administrative drills."""
 
     retention_hours: float = Field(default=24, gt=0, le=8760)
+
+
+_LANGUAGE = r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$"
+TranscriptionPrompt = Annotated[str, StringConstraints(max_length=1000)]
+
+
+class WyomingEngineConfig(FrozenModel):
+    """A Wyoming speech-to-text server, such as the Home Assistant faster-whisper add-on."""
+
+    host: str = Field(default="core-whisper", min_length=1, max_length=253)
+    port: int = Field(default=10300, ge=1, le=65535)
+    model: str | None = Field(default=None, max_length=200)
+
+    @field_validator("host")
+    @classmethod
+    def plain_host(cls, value: str) -> str:
+        if not re.fullmatch(r"[A-Za-z0-9.:\[\]-]+", value):
+            raise ValueError("host must be a plain hostname or IP address")
+        return value.strip("[]")
+
+
+class OpenAITranscriptionConfig(FrozenModel):
+    """An OpenAI-compatible ``/v1/audio/transcriptions`` endpoint."""
+
+    base_url: str = Field(default="https://api.openai.com", min_length=1, max_length=2048)
+    model: str = Field(default="whisper-1", min_length=1, max_length=200)
+    api_key: str = Field(default="", max_length=512)
+
+
+class TranscriptionConfig(FrozenModel):
+    """Optional out-of-process call transcription; off by default."""
+
+    enabled: bool = False
+    engine: Literal["wyoming", "openai"] = "wyoming"
+    wyoming: WyomingEngineConfig = Field(default_factory=WyomingEngineConfig)
+    openai: OpenAITranscriptionConfig = Field(default_factory=OpenAITranscriptionConfig)
+    language: str | None = Field(default=None, pattern=_LANGUAGE)
+    timeout_s: float = Field(default=60, gt=0, le=600)
+    queue_size: int = Field(default=8, ge=1, le=100)
+    max_audio_s: float = Field(default=120, gt=0, le=600)
+    prompt: TranscriptionPrompt = ""
+    agency_prompts: dict[Slug, TranscriptionPrompt] = Field(default_factory=dict, max_length=500)
+    allow_private_hosts: bool = False
+    allow_insecure_http: bool = False
+
+    @model_validator(mode="after")
+    def safe_endpoints(self) -> "TranscriptionConfig":
+        parts = urlsplit(self.openai.base_url)
+        if parts.username or parts.password or parts.query or parts.fragment:
+            raise ValueError("openai.base_url may not contain credentials, a query, or a fragment")
+        schemes = frozenset({"https", "http"} if self.allow_insecure_http else {"https"})
+        try:
+            validate_url(
+                self.openai.base_url, schemes=schemes, allow_private=self.allow_private_hosts
+            )
+            validate_url(
+                f"tcp://{self.wyoming.host}:{self.wyoming.port}",
+                schemes=frozenset({"tcp"}),
+                allow_private=self.allow_private_hosts,
+            )
+        except (UnsafeURL, ValueError) as exc:
+            raise ValueError(
+                f"transcription endpoint is not allowed: {exc}; private-range hosts need "
+                "allow_private_hosts=true and http needs allow_insecure_http=true"
+            ) from exc
+        return self
 
 
 DEFAULT_ARCHIVE_PATH_TEMPLATE = "{agency}/{yyyy}/{mm}/{dd}/{started_at:%H%M%S}_{tone_set}_{call_id}"
@@ -912,6 +989,14 @@ def _validate_cad_references(config: "AppConfig") -> None:
             )
 
 
+def _validate_transcription_references(
+    transcription: TranscriptionConfig, agency_ids: set[str]
+) -> None:
+    for agency_id in transcription.agency_prompts:
+        if agency_id not in agency_ids:
+            raise ValueError(f"transcription prompt references missing agency {agency_id}")
+
+
 def _validate_admin_alert_references(config: "AppConfig") -> None:
     """Ensure operational alerts only name configured output targets."""
     target_ids = {item.id for item in config.alert_targets}
@@ -996,6 +1081,7 @@ class AppConfig(FrozenModel):
     drill: DrillConfig = Field(default_factory=DrillConfig)
     archive_targets: list[ArchiveTarget] = Field(default_factory=list, max_length=32)
     routing: RoutingConfig = Field(default_factory=RoutingConfig)
+    transcription: TranscriptionConfig = Field(default_factory=TranscriptionConfig)
 
     @model_validator(mode="after")
     def references_and_unique_ids(self) -> "AppConfig":
@@ -1020,6 +1106,7 @@ class AppConfig(FrozenModel):
         _validate_admin_alert_references(self)
         _validate_archive_references(self)
         _validate_routing_references(self)
+        _validate_transcription_references(self.transcription, agency_ids)
         for toneset in self.tone_sets:
             if toneset.agency_id is not None and toneset.agency_id not in agency_ids:
                 raise ValueError(

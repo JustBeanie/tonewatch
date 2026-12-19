@@ -49,12 +49,14 @@ PLACEHOLDERS = frozenset(
         "source",
         "time",
         "tone_set",
+        "transcript",
     }
 )
 DEFAULT_TITLE_TEMPLATE = "ToneWatch: {agency_short} {tone_set}"
 DEFAULT_PRE_ALERT_TEMPLATE = "{agency} {tone_set} paged at {time} on {source}."
 DEFAULT_FINAL_TEMPLATE = "{agency} {tone_set} call from {time}: {phase}."
 DEFAULT_ENRICHED_TEMPLATE = "{incident_type} at {incident_address} ({agency}, {time})."
+DEFAULT_TRANSCRIBED_TEMPLATE = "{agency} {tone_set} at {time}: {transcript}"
 
 _SCHEME = re.compile(r"^[a-z][a-z0-9+.-]{0,31}$")
 _FIELD = re.compile(r"\{([^{}]*)\}")

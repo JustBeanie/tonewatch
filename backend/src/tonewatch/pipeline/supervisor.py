@@ -29,6 +29,7 @@ from tonewatch.recording.recorder import CallRecorder
 from tonewatch.recording.retention import RetentionService, retention_loop
 from tonewatch.sources.base import SourceConfigError
 from tonewatch.storage.models import Call, Recording
+from tonewatch.transcribe.service import TranscriptionService
 
 if TYPE_CHECKING:
     from tonewatch.config.models import AppConfig, Source
@@ -129,6 +130,7 @@ class Supervisor:
             config, bus, session_factory, clock=lambda: datetime.now(UTC)
         )
         self.archive = ArchiveService(config, bus, session_factory)
+        self.transcription = TranscriptionService(config, bus, session_factory)
 
     def _default_cad_client(self, feed: Any) -> Any:
         """Build an aiomqtt client from a feed; tests inject this factory."""
@@ -155,6 +157,7 @@ class Supervisor:
             await self.persistence.reconcile_orphans(self.settings.recording_path)
         await self.alerts.start()
         await self.archive.start()
+        await self.transcription.start()
         await self.admin_alerts.start()
         if self.config.admin_alerts.enabled:
             self._admin_task = asyncio.create_task(
@@ -213,6 +216,7 @@ class Supervisor:
             await self.persistence.stop(timeout_s=drain_budget)
         await self.alerts.stop()
         await self.archive.stop()
+        await self.transcription.stop()
         if self._admin_task is not None:
             self._admin_task.cancel()
             await asyncio.gather(self._admin_task, return_exceptions=True)
@@ -261,6 +265,7 @@ class Supervisor:
         await self.cad_correlation.reload(config)
         await self.alerts.reload(config)
         await self.archive.reload(config)
+        await self.transcription.reload(config)
         await self.admin_alerts.reload(config.admin_alerts)
         if not config.admin_alerts.enabled and self._admin_task is not None:
             self._admin_task.cancel()

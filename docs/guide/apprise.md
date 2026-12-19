@@ -7,14 +7,15 @@ Apprise target holds one or more Apprise URLs; every URL gets the same message.
 ## What gets sent
 
 An Apprise target sends one notification per alert phase it subscribes to
-(`events`, default `pre_alert` and `recording_ready`; `closed` and
-`call_enriched` are also available).
+(`events`, default `pre_alert` and `recording_ready`; `closed`,
+`call_enriched` and `call_transcribed` are also available).
 
 | Phase | Body template field | Default |
 | --- | --- | --- |
 | `pre_alert` | `pre_alert_template` | `{agency} {tone_set} paged at {time} on {source}.` |
 | `recording_ready`, `closed` | `final_template` | `{agency} {tone_set} call from {time}: {phase}.` |
 | `call_enriched` | `enriched_template` | `{incident_type} at {incident_address} ({agency}, {time}).` |
+| `call_transcribed` | `transcribed_template` | `{agency} {tone_set} at {time}: {transcript}` |
 
 The title comes from `title_template` (default
 `ToneWatch: {agency_short} {tone_set}`). Test sends and drills prefix the title
@@ -23,8 +24,8 @@ with `TEST` or `DRILL`.
 Templates are plain strings with a fixed set of placeholders: `{tone_set}`,
 `{agency}`, `{agency_short}`, `{time}`, `{date}`, `{detected_at}`, `{source}`,
 `{phase}`, `{call_id}`, `{call_id_short}`, `{incident_type}`,
-`{incident_address}`, `{incident_id}`, `{cross_streets}`, `{municipality}`, and
-`{recording_link}`. Anything else in braces, such as `{tone_set.upper}` or
+`{incident_address}`, `{incident_id}`, `{cross_streets}`, `{municipality}`,
+`{transcript}` (see [Transcribe calls](transcription.md)), and `{recording_link}`. Anything else in braces, such as `{tone_set.upper}` or
 `{0}`, is rejected when the target is saved. Placeholders are filled by a plain
 lookup; no expression is ever evaluated. A missing value becomes an empty
 string. `{time}` and `{date}` use the target's `timezone` IANA name when set,
