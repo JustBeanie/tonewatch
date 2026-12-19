@@ -451,6 +451,24 @@
             "title": "Alert Targets",
             "type": "array"
           },
+          "archive_targets": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "s3": "#/components/schemas/S3ArchiveTarget"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/S3ArchiveTarget"
+                }
+              ]
+            },
+            "maxItems": 32,
+            "title": "Archive Targets",
+            "type": "array"
+          },
           "cad_feeds": {
             "items": {
               "$ref": "#/components/schemas/CadFeed"
@@ -650,6 +668,49 @@
           "url_secrets"
         ],
         "title": "AppriseTarget",
+        "type": "object"
+      },
+      "ArchiveFilters": {
+        "additionalProperties": false,
+        "description": "Which finished calls one archive target receives; empty lists mean all.",
+        "properties": {
+          "agencies": {
+            "items": {
+              "minLength": 1,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Agencies",
+            "type": "array"
+          },
+          "skip_drills": {
+            "default": true,
+            "title": "Skip Drills",
+            "type": "boolean"
+          },
+          "sources": {
+            "items": {
+              "minLength": 1,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "type": "string"
+            },
+            "maxItems": 64,
+            "title": "Sources",
+            "type": "array"
+          },
+          "tone_sets": {
+            "items": {
+              "minLength": 1,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Tone Sets",
+            "type": "array"
+          }
+        },
+        "title": "ArchiveFilters",
         "type": "object"
       },
       "BackupRequest": {
@@ -1916,6 +1977,166 @@
           "freq_hz"
         ],
         "title": "RtlSdrSource",
+        "type": "object"
+      },
+      "S3ArchiveTarget": {
+        "additionalProperties": false,
+        "description": "An S3-compatible bucket (AWS, MinIO, Cloudflare R2, Backblaze B2).",
+        "properties": {
+          "access_key_id": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Access Key Id",
+            "type": "string"
+          },
+          "allow_insecure_http": {
+            "default": false,
+            "title": "Allow Insecure Http",
+            "type": "boolean"
+          },
+          "allow_private_endpoint": {
+            "default": false,
+            "title": "Allow Private Endpoint",
+            "type": "boolean"
+          },
+          "bucket": {
+            "pattern": "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$",
+            "title": "Bucket",
+            "type": "string"
+          },
+          "concurrency": {
+            "default": 2,
+            "maximum": 8.0,
+            "minimum": 1.0,
+            "title": "Concurrency",
+            "type": "integer"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "endpoint_url": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endpoint Url"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/ArchiveFilters"
+          },
+          "id": {
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "index_jsonl": {
+            "default": false,
+            "title": "Index Jsonl",
+            "type": "boolean"
+          },
+          "max_age_hours": {
+            "default": 72,
+            "exclusiveMinimum": 0.0,
+            "maximum": 720.0,
+            "title": "Max Age Hours",
+            "type": "number"
+          },
+          "max_attempts": {
+            "default": 10,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Max Attempts",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "path_style": {
+            "default": false,
+            "title": "Path Style",
+            "type": "boolean"
+          },
+          "path_template": {
+            "default": "{agency}/{yyyy}/{mm}/{dd}/{started_at:%H%M%S}_{tone_set}_{call_id}",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Path Template",
+            "type": "string"
+          },
+          "region": {
+            "default": "us-east-1",
+            "pattern": "^[a-z0-9-]{1,40}$",
+            "title": "Region",
+            "type": "string"
+          },
+          "retention": {
+            "default": "copy",
+            "enum": [
+              "copy",
+              "offload"
+            ],
+            "title": "Retention",
+            "type": "string"
+          },
+          "secret_access_key": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Secret Access Key",
+            "type": "string"
+          },
+          "sse": {
+            "anyOf": [
+              {
+                "enum": [
+                  "AES256",
+                  "aws:kms"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sse"
+          },
+          "storage_class": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z_]{1,40}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storage Class"
+          },
+          "type": {
+            "const": "s3",
+            "default": "s3",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "bucket",
+          "access_key_id",
+          "secret_access_key"
+        ],
+        "title": "S3ArchiveTarget",
         "type": "object"
       },
       "ScriptTarget": {

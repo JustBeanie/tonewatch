@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://justbeanie.github.io/tonewatch/schemas/tonewatch-call-1.schema.json",
+  "title": "ToneWatch archived call sidecar (tonewatch.call/1)",
+  "description": "Metadata written next to each archived recording. Consumers must ignore unknown fields; a breaking change uses a new schema id.",
+  "type": "object",
+  "required": [
+    "schema",
+    "call_id",
+    "source",
+    "status",
+    "drill",
+    "started_at",
+    "ended_at",
+    "duration_s",
+    "agency",
+    "tone_sets",
+    "cad_incidents",
+    "transcript",
+    "recordings",
+    "tonewatch_version"
+  ],
+  "properties": {
+    "schema": { "const": "tonewatch.call/1" },
+    "call_id": { "type": "string", "format": "uuid" },
+    "source": {
+      "type": "object",
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": ["string", "null"] }
+      }
+    },
+    "status": { "type": "string" },
+    "drill": { "type": "boolean" },
+    "started_at": { "type": "string", "format": "date-time" },
+    "ended_at": { "type": "string", "format": "date-time" },
+    "duration_s": { "type": "number", "minimum": 0 },
+    "agency": { "$ref": "#/$defs/agency" },
+    "tone_sets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "detected_at", "tones", "matched_frequencies_hz", "agency"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": ["string", "null"] },
+          "detected_at": { "type": "string", "format": "date-time" },
+          "tones": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["freq_hz", "min_s", "max_s"],
+              "properties": {
+                "freq_hz": { "type": "number" },
+                "min_s": { "type": "number" },
+                "max_s": { "type": ["number", "null"] }
+              }
+            }
+          },
+          "matched_frequencies_hz": { "type": "array", "items": { "type": "number" } },
+          "agency": { "$ref": "#/$defs/agency" }
+        }
+      }
+    },
+    "cad_incidents": {
+      "description": "CAD incidents correlated with the call. These may contain street addresses, which then follow the remote store's retention, not ToneWatch's.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["feed_id", "incident_id", "received_at", "matched_at", "delta_s"],
+        "properties": {
+          "feed_id": { "type": "string" },
+          "incident_id": { "type": "string" },
+          "received_at": { "type": "string", "format": "date-time" },
+          "matched_at": { "type": "string", "format": "date-time" },
+          "delta_s": { "type": "number" }
+        }
+      }
+    },
+    "transcript": { "type": ["object", "string", "null"] },
+    "recordings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["file", "codec", "size_bytes", "sha256", "duration_s"],
+        "properties": {
+          "file": { "type": "string" },
+          "codec": { "enum": ["mp3", "opus", "unknown"] },
+          "size_bytes": { "type": "integer", "minimum": 0 },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "duration_s": { "type": "number", "minimum": 0 }
+        }
+      }
+    },
+    "tonewatch_version": { "type": "string" }
+  },
+  "$defs": {
+    "agency": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["id", "name", "kind"],
+          "properties": {
+            "id": { "type": "string" },
+            "name": { "type": ["string", "null"] },
+            "kind": { "type": ["string", "null"] }
+          }
+        }
+      ]
+    }
+  }
+}

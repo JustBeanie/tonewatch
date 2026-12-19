@@ -43,6 +43,7 @@ _SENSITIVE_LOG_WORDS = (
     "psk",
     "private_key",
     "api_key",
+    "secret_access_key",
 )
 _QUERY = re.compile(r"(\S+?)\?[^\s\"]*")
 _TOKEN_QUERY = re.compile(r"([?&]t=)[^\s\"&]*")

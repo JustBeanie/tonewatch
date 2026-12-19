@@ -2,6 +2,7 @@
 
 import json
 import math
+import re
 from string import Formatter
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
@@ -19,6 +20,7 @@ from pydantic import (
 )
 
 from tonewatch.alerts import apprise_policy
+from tonewatch.alerts.urlsafety import UnsafeURL, validate_url
 from tonewatch.dsp.squelch import SquelchConfig
 
 Slug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$", min_length=1)]
@@ -621,6 +623,130 @@ class DrillConfig(FrozenModel):
     retention_hours: float = Field(default=24, gt=0, le=8760)
 
 
+DEFAULT_ARCHIVE_PATH_TEMPLATE = "{agency}/{yyyy}/{mm}/{dd}/{started_at:%H%M%S}_{tone_set}_{call_id}"
+ARCHIVE_TEMPLATE_FIELDS = frozenset(
+    {"agency", "tone_set", "call_id", "source", "yyyy", "mm", "dd", "started_at"}
+)
+_ARCHIVE_TEMPLATE_LITERAL = re.compile(r"^[A-Za-z0-9._/-]*$")
+
+
+def _validate_archive_template(value: str) -> str:
+    """Accept only known placeholders and path-safe literal text."""
+    try:
+        parsed = list(Formatter().parse(value))
+    except ValueError as exc:
+        raise ValueError(f"invalid path_template: {exc}") from exc
+    if not any(field == "call_id" for _literal, field, _spec, _conv in parsed):
+        raise ValueError("path_template must contain {call_id} so every call has a unique key")
+    for literal, field, spec, conversion in parsed:
+        if not _ARCHIVE_TEMPLATE_LITERAL.match(literal):
+            raise ValueError(
+                "path_template literal text may only use A-Z, a-z, 0-9, '.', '_', '-', '/'"
+            )
+        if field is None:
+            continue
+        if field not in ARCHIVE_TEMPLATE_FIELDS or conversion is not None:
+            raise ValueError(f"unsupported path_template placeholder: {{{field}}}")
+        if spec and field != "started_at":
+            raise ValueError("only {started_at} accepts a strftime format")
+    if value.startswith("/") or "//" in value or value.endswith("/"):
+        raise ValueError("path_template must be relative without empty segments")
+    if any(segment in {".", ".."} for segment in value.split("/")):
+        raise ValueError("path_template may not contain '.' or '..' segments")
+    return value
+
+
+class ArchiveFilters(FrozenModel):
+    """Which finished calls one archive target receives; empty lists mean all."""
+
+    sources: list[Slug] = Field(default_factory=list, max_length=64)
+    tone_sets: list[Slug] = Field(default_factory=list, max_length=500)
+    agencies: list[Slug] = Field(default_factory=list, max_length=500)
+    skip_drills: bool = True
+
+
+class ArchiveTargetBase(FrozenModel):
+    """Settings shared by every archive backend."""
+
+    id: Slug
+    name: str = Field(min_length=1, max_length=200)
+    enabled: bool = True
+    path_template: str = Field(default=DEFAULT_ARCHIVE_PATH_TEMPLATE, min_length=1, max_length=300)
+    retention: Literal["copy", "offload"] = "copy"
+    filters: ArchiveFilters = Field(default_factory=ArchiveFilters)
+    concurrency: int = Field(default=2, ge=1, le=8)
+    index_jsonl: bool = False
+    max_attempts: int = Field(default=10, ge=1, le=100)
+    max_age_hours: float = Field(default=72, gt=0, le=720)
+
+    _path_template = field_validator("path_template")(_validate_archive_template)
+
+    @field_validator("retention")
+    @classmethod
+    def copy_only(cls, value: str) -> str:
+        if value != "copy":
+            raise ValueError("retention 'offload' is not available yet; use 'copy'")
+        return value
+
+
+class S3ArchiveTarget(ArchiveTargetBase):
+    """An S3-compatible bucket (AWS, MinIO, Cloudflare R2, Backblaze B2)."""
+
+    type: Literal["s3"] = "s3"
+    bucket: str = Field(pattern=r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")
+    region: str = Field(default="us-east-1", pattern=r"^[a-z0-9-]{1,40}$")
+    endpoint_url: str | None = Field(default=None, max_length=2048)
+    path_style: bool = False
+    access_key_id: str = Field(min_length=1, max_length=256)
+    secret_access_key: str = Field(min_length=1, max_length=512)
+    sse: Literal["AES256", "aws:kms"] | None = None
+    storage_class: str | None = Field(default=None, pattern=r"^[A-Z_]{1,40}$")
+    allow_private_endpoint: bool = False
+    allow_insecure_http: bool = False
+
+    @model_validator(mode="after")
+    def safe_endpoint(self) -> "S3ArchiveTarget":
+        if self.endpoint_url is None:
+            return self
+        parts = urlsplit(self.endpoint_url)
+        if parts.username or parts.password or parts.query or parts.fragment:
+            raise ValueError("endpoint_url may not contain credentials, a query, or a fragment")
+        schemes = frozenset({"https", "http"} if self.allow_insecure_http else {"https"})
+        try:
+            validate_url(
+                self.endpoint_url, schemes=schemes, allow_private=self.allow_private_endpoint
+            )
+        except (UnsafeURL, ValueError) as exc:
+            raise ValueError(
+                f"endpoint_url is not allowed: {exc}; private-range endpoints need "
+                "allow_private_endpoint=true and http needs allow_insecure_http=true"
+            ) from exc
+        return self
+
+
+ArchiveTarget = Annotated[S3ArchiveTarget, Field(discriminator="type")]
+
+
+def _validate_archive_references(config: "AppConfig") -> None:
+    """Ensure archive filters only name configured sources, tone sets, and agencies."""
+    known = {
+        "source": {item.id for item in config.sources},
+        "tone set": {item.id for item in config.tone_sets},
+        "agency": {item.id for item in config.agencies},
+    }
+    for target in config.archive_targets:
+        for label, ids in (
+            ("source", target.filters.sources),
+            ("tone set", target.filters.tone_sets),
+            ("agency", target.filters.agencies),
+        ):
+            for ref_id in ids:
+                if ref_id not in known[label]:
+                    raise ValueError(
+                        f"archive target {target.id} references missing {label} {ref_id}"
+                    )
+
+
 def _validate_meshtastic_references(targets: list[AlertTarget]) -> None:
     mqtt_ids = {item.id for item in targets if isinstance(item, MqttTarget)}
     for target in targets:
@@ -667,6 +793,7 @@ class AppConfig(FrozenModel):
     live_stream: LiveStreamConfig = Field(default_factory=LiveStreamConfig)
     admin_alerts: AdminAlertsConfig = Field(default_factory=AdminAlertsConfig)
     drill: DrillConfig = Field(default_factory=DrillConfig)
+    archive_targets: list[ArchiveTarget] = Field(default_factory=list, max_length=32)
 
     @model_validator(mode="after")
     def references_and_unique_ids(self) -> "AppConfig":
@@ -676,6 +803,7 @@ class AppConfig(FrozenModel):
             ("alert target", self.alert_targets),
             ("agency", self.agencies),
             ("CAD feed", self.cad_feeds),
+            ("archive target", self.archive_targets),
         ):
             seen: set[str] = set()
             for item in items:
@@ -688,6 +816,7 @@ class AppConfig(FrozenModel):
         _validate_cad_references(self)
         agency_ids = {item.id for item in self.agencies}
         _validate_admin_alert_references(self)
+        _validate_archive_references(self)
         for toneset in self.tone_sets:
             if toneset.agency_id is not None and toneset.agency_id not in agency_ids:
                 raise ValueError(

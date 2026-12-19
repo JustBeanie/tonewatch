@@ -7,7 +7,7 @@ from typing import Any
 
 REPORT = Path("coverage.json")
 SOURCE_ROOT = Path("backend/src/tonewatch")
-PACKAGES = ("dsp", "pipeline", "sources", "recording", "alerts", "cad")
+PACKAGES = ("dsp", "pipeline", "sources", "recording", "alerts", "cad", "archive")
 MINIMUMS = {
     "dsp": 95.0,
     "pipeline": 95.0,
@@ -15,6 +15,7 @@ MINIMUMS = {
     "recording": 90.0,
     "alerts": 90.0,
     "cad": 90.0,
+    "archive": 90.0,
 }
 MODULE_GATES = {
     "api": (SOURCE_ROOT / "api").rglob("*.py"),
