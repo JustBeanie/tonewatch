@@ -64,6 +64,8 @@ class Settings(BaseSettings):
     webhook_block_private: bool = False
     webhook_allow_redirects: bool = False
     webhook_attachment_max_bytes: int = Field(default=10 * 1024 * 1024, ge=0)
+    # Test-only escape hatch: lets Apprise reach 127.0.0.1/::1 (never set in production).
+    apprise_allow_loopback: bool = False
     stream_block_private: bool = False
     analyze_decode_timeout_s: float = Field(default=10, gt=0, le=60)
     ha_integration_enabled: bool = False

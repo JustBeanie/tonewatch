@@ -13,10 +13,12 @@ from pydantic import (
     ConfigDict,
     Field,
     StringConstraints,
+    ValidationInfo,
     field_validator,
     model_validator,
 )
 
+from tonewatch.alerts import apprise_policy
 from tonewatch.dsp.squelch import SquelchConfig
 
 Slug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$", min_length=1)]
@@ -516,8 +518,84 @@ class ScriptTarget(FrozenModel):
         return value
 
 
+AppriseUrl = Annotated[str, StringConstraints(min_length=1, max_length=2048)]
+AppriseTemplate = Annotated[str, StringConstraints(max_length=2000)]
+AppriseEvent = Literal["pre_alert", "recording_ready", "closed", "call_enriched"]
+DEFAULT_APPRISE_EVENTS: tuple[AppriseEvent, ...] = ("pre_alert", "recording_ready")
+
+
+class AppriseTarget(FrozenModel):
+    """Apprise notification target; every URL is a write-only secret."""
+
+    # Validation errors must never echo submitted or restored Apprise URLs.
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
+
+    type: Literal["apprise"] = "apprise"
+    id: Slug
+    name: str = Field(min_length=1)
+    extra_schemes: list[str] = Field(default_factory=list, max_length=20)
+    # The masked placeholder is accepted on input so a GET/PUT round trip can restore it.
+    url_secrets: (
+        Annotated[list[AppriseUrl], Field(min_length=1, max_length=20)] | Literal["[REDACTED]"]
+    )
+    title_template: AppriseTemplate = apprise_policy.DEFAULT_TITLE_TEMPLATE
+    pre_alert_template: AppriseTemplate = apprise_policy.DEFAULT_PRE_ALERT_TEMPLATE
+    final_template: AppriseTemplate = apprise_policy.DEFAULT_FINAL_TEMPLATE
+    enriched_template: AppriseTemplate = apprise_policy.DEFAULT_ENRICHED_TEMPLATE
+    include_audio: bool = False
+    allow_private_hosts: bool = False
+    min_interval_s: float = Field(default=0, ge=0)
+    max_per_hour: int = Field(default=60, ge=1)
+    timeout_s: float = Field(default=15, gt=0, le=25)
+    timezone: str | None = None
+    enabled: bool = True
+    events: list[AppriseEvent] = Field(default_factory=lambda: list(DEFAULT_APPRISE_EVENTS))
+
+    @field_validator("events")
+    @classmethod
+    def deduplicate_events(cls, value: list[AppriseEvent]) -> list[AppriseEvent]:
+        return list(dict.fromkeys(value))
+
+    @field_validator("extra_schemes")
+    @classmethod
+    def normalize_extra_schemes(cls, value: list[str]) -> list[str]:
+        return list(dict.fromkeys(apprise_policy.check_extra_scheme(item) for item in value))
+
+    @field_validator("url_secrets")
+    @classmethod
+    def allowed_urls(cls, value: list[str] | str, info: ValidationInfo) -> list[str] | str:
+        if isinstance(value, str):
+            return value
+        extra = set(info.data.get("extra_schemes", ()))
+        for url in value:
+            # The policy message names the scheme or argument only, never the URL.
+            apprise_policy.check_url(url, extra)
+        return value
+
+    @property
+    def urls(self) -> list[str]:
+        """Return the configured URLs, or none while only the masked placeholder is held."""
+        return list(self.url_secrets) if isinstance(self.url_secrets, list) else []
+
+    @field_validator("title_template", "pre_alert_template", "final_template", "enriched_template")
+    @classmethod
+    def known_placeholders(cls, value: str) -> str:
+        return apprise_policy.check_template(value)
+
+    @field_validator("timezone")
+    @classmethod
+    def valid_timezone(cls, value: str | None) -> str | None:
+        if value is not None:
+            try:
+                ZoneInfo(value)
+            except ZoneInfoNotFoundError as exc:
+                raise ValueError("timezone must be a valid IANA zone name") from exc
+        return value
+
+
 AlertTarget = Annotated[
-    MqttTarget | MeshtasticTarget | WebhookTarget | ScriptTarget, Field(discriminator="type")
+    MqttTarget | MeshtasticTarget | WebhookTarget | ScriptTarget | AppriseTarget,
+    Field(discriminator="type"),
 ]
 
 
@@ -575,6 +653,9 @@ def _validate_admin_alert_references(config: "AppConfig") -> None:
 
 class AppConfig(FrozenModel):
     """Complete configuration with reference integrity checks."""
+
+    # Errors are returned by the API and must not echo restored credentials.
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
 
     tone_sets: list[ToneSet] = Field(default_factory=list, max_length=500)
     sources: list[Source] = Field(default_factory=list, max_length=16)

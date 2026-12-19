@@ -26,6 +26,7 @@ dependencies = [
   "python-multipart>=0.0.20",
   "pywin32>=308; sys_platform == 'win32'",
   "zeroconf>=0.148",
+  "apprise>=2.4.0",
 ]
 
 [project.scripts]

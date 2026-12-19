@@ -1403,7 +1403,7 @@ export interface components {
             /** Agencies */
             agencies?: components["schemas"]["Agency"][];
             /** Alert Targets */
-            alert_targets?: (components["schemas"]["MqttTarget"] | components["schemas"]["MeshtasticTarget"] | components["schemas"]["WebhookTarget"] | components["schemas"]["ScriptTarget"])[];
+            alert_targets?: (components["schemas"]["MqttTarget"] | components["schemas"]["MeshtasticTarget"] | components["schemas"]["WebhookTarget"] | components["schemas"]["ScriptTarget"] | components["schemas"]["AppriseTarget"])[];
             /** Cad Feeds */
             cad_feeds?: components["schemas"]["CadFeed"][];
             discovery?: components["schemas"]["DiscoveryConfig"];
@@ -1414,6 +1414,79 @@ export interface components {
             sources?: (components["schemas"]["SoundcardSource"] | components["schemas"]["StreamSource"] | components["schemas"]["RtlSdrSource"] | components["schemas"]["FileSource"])[];
             /** Tone Sets */
             tone_sets?: components["schemas"]["ToneSet"][];
+        };
+        /**
+         * AppriseTarget
+         * @description Apprise notification target; every URL is a write-only secret.
+         */
+        AppriseTarget: {
+            /**
+             * Allow Private Hosts
+             * @default false
+             */
+            allow_private_hosts: boolean;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /**
+             * Enriched Template
+             * @default {incident_type} at {incident_address} ({agency}, {time}).
+             */
+            enriched_template: string;
+            /** Events */
+            events?: ("pre_alert" | "recording_ready" | "closed" | "call_enriched")[];
+            /** Extra Schemes */
+            extra_schemes?: string[];
+            /**
+             * Final Template
+             * @default {agency} {tone_set} call from {time}: {phase}.
+             */
+            final_template: string;
+            /** Id */
+            id: string;
+            /**
+             * Include Audio
+             * @default false
+             */
+            include_audio: boolean;
+            /**
+             * Max Per Hour
+             * @default 60
+             */
+            max_per_hour: number;
+            /**
+             * Min Interval S
+             * @default 0
+             */
+            min_interval_s: number;
+            /** Name */
+            name: string;
+            /**
+             * Pre Alert Template
+             * @default {agency} {tone_set} paged at {time} on {source}.
+             */
+            pre_alert_template: string;
+            /**
+             * Timeout S
+             * @default 15
+             */
+            timeout_s: number;
+            /** Timezone */
+            timezone?: string | null;
+            /**
+             * Title Template
+             * @default ToneWatch: {agency_short} {tone_set}
+             */
+            title_template: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "apprise";
+            /** Url Secrets */
+            url_secrets: string[] | "[REDACTED]";
         };
         /**
          * BackupRequest

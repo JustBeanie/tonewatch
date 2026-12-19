@@ -421,6 +421,7 @@
             "items": {
               "discriminator": {
                 "mapping": {
+                  "apprise": "#/components/schemas/AppriseTarget",
                   "meshtastic": "#/components/schemas/MeshtasticTarget",
                   "mqtt": "#/components/schemas/MqttTarget",
                   "script": "#/components/schemas/ScriptTarget",
@@ -440,6 +441,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/ScriptTarget"
+                },
+                {
+                  "$ref": "#/components/schemas/AppriseTarget"
                 }
               ]
             },
@@ -507,6 +511,145 @@
           }
         },
         "title": "AppConfig",
+        "type": "object"
+      },
+      "AppriseTarget": {
+        "additionalProperties": false,
+        "description": "Apprise notification target; every URL is a write-only secret.",
+        "properties": {
+          "allow_private_hosts": {
+            "default": false,
+            "title": "Allow Private Hosts",
+            "type": "boolean"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "enriched_template": {
+            "default": "{incident_type} at {incident_address} ({agency}, {time}).",
+            "maxLength": 2000,
+            "title": "Enriched Template",
+            "type": "string"
+          },
+          "events": {
+            "items": {
+              "enum": [
+                "pre_alert",
+                "recording_ready",
+                "closed",
+                "call_enriched"
+              ],
+              "type": "string"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "extra_schemes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Extra Schemes",
+            "type": "array"
+          },
+          "final_template": {
+            "default": "{agency} {tone_set} call from {time}: {phase}.",
+            "maxLength": 2000,
+            "title": "Final Template",
+            "type": "string"
+          },
+          "id": {
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "include_audio": {
+            "default": false,
+            "title": "Include Audio",
+            "type": "boolean"
+          },
+          "max_per_hour": {
+            "default": 60,
+            "minimum": 1.0,
+            "title": "Max Per Hour",
+            "type": "integer"
+          },
+          "min_interval_s": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Min Interval S",
+            "type": "number"
+          },
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "pre_alert_template": {
+            "default": "{agency} {tone_set} paged at {time} on {source}.",
+            "maxLength": 2000,
+            "title": "Pre Alert Template",
+            "type": "string"
+          },
+          "timeout_s": {
+            "default": 15,
+            "exclusiveMinimum": 0.0,
+            "maximum": 25.0,
+            "title": "Timeout S",
+            "type": "number"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          },
+          "title_template": {
+            "default": "ToneWatch: {agency_short} {tone_set}",
+            "maxLength": 2000,
+            "title": "Title Template",
+            "type": "string"
+          },
+          "type": {
+            "const": "apprise",
+            "default": "apprise",
+            "title": "Type",
+            "type": "string"
+          },
+          "url_secrets": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 2048,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "const": "[REDACTED]",
+                "type": "string"
+              }
+            ],
+            "title": "Url Secrets"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "url_secrets"
+        ],
+        "title": "AppriseTarget",
         "type": "object"
       },
       "BackupRequest": {

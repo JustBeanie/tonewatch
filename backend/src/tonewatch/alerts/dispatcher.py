@@ -15,6 +15,7 @@ from sqlalchemy import select
 
 from tonewatch.admin.counters import METRICS_COUNTERS
 from tonewatch.admin.health import OutputHealth, bounded_error
+from tonewatch.alerts.apprise_target import AppriseSender
 from tonewatch.alerts.ha_discovery import HADiscovery
 from tonewatch.alerts.meshtastic import MeshtasticSender
 from tonewatch.alerts.mqtt import MqttPublisher
@@ -24,6 +25,7 @@ from tonewatch.alerts.webhook import WebhookResult, send_webhook
 from tonewatch.config.models import (
     AlertTarget,
     AppConfig,
+    AppriseTarget,
     MeshtasticTarget,
     MqttTarget,
     ScriptTarget,
@@ -85,6 +87,7 @@ class AlertDispatcher:
         )
         self._mqtt: dict[str, MqttPublisher] = {}
         self._meshtastic: dict[str, MeshtasticSender] = {}
+        self._apprise: dict[str, AppriseSender] = {}
         self._discovery: dict[str, HADiscovery] = {}
         self.output_health: dict[str, OutputHealth] = defaultdict(OutputHealth)
         self._retrying: set[int] = set()
@@ -119,6 +122,7 @@ class AlertDispatcher:
             await publisher.stop()
         self._mqtt.clear()
         self._meshtastic.clear()
+        self._apprise.clear()
         self._discovery.clear()
 
     async def reload(self, config: AppConfig) -> None:
@@ -158,6 +162,11 @@ class AlertDispatcher:
             )
             for target in targets.values()
             if isinstance(target, MeshtasticTarget)
+        }
+        self._apprise = {
+            target.id: self._apprise_sender(target)
+            for target in targets.values()
+            if isinstance(target, AppriseTarget)
         }
         for target_id in set(self._mqtt) - set(targets):
             await self._mqtt.pop(target_id).stop()
@@ -299,6 +308,8 @@ class AlertDispatcher:
             return WebhookResult(True, status_code=0)
         if isinstance(target, MeshtasticTarget):
             return await self._meshtastic[target.id].send(payload)
+        if isinstance(target, AppriseTarget):
+            return await self._apprise_sender(target).send_admin(payload)
         if isinstance(target, WebhookTarget):
             return await send_webhook(target, payload, self.settings)
         if isinstance(target, ScriptTarget):
@@ -613,6 +624,10 @@ class AlertDispatcher:
             return WebhookResult(True, status_code=0)
         if isinstance(target, MeshtasticTarget):
             return await self._meshtastic[target.id].send(payload)
+        if isinstance(target, AppriseTarget):
+            return await self._apprise_sender(target).send(
+                payload, local_audio_path=local_audio_path
+            )
         if isinstance(target, WebhookTarget):
             return await send_webhook(
                 target,
@@ -631,6 +646,14 @@ class AlertDispatcher:
                 allowlist_dirs=list(getattr(self.settings, "script_allowlist_dirs", [])),
             )
         return WebhookResult(False, error="unsupported target")
+
+    def _apprise_sender(self, target: AppriseTarget) -> AppriseSender:
+        """Reuse a sender, and its rate-limit state, while its target is unchanged."""
+        sender = self._apprise.get(target.id)
+        if sender is None or sender.target != target:
+            sender = AppriseSender(target, self.settings)
+            self._apprise[target.id] = sender
+        return sender
 
     async def test_target(self, target_id: str) -> dict[str, object]:
         """Send exactly one synthetic TEST attempt without creating a call or attempt row."""
