@@ -49,7 +49,13 @@ function toCells(view: RoutingView): Record<string, Phase[]> {
 export function RoutingGrid({ view, onSaved }: { view: RoutingView; onSaved: () => void }) {
     const [cells, setCells] = useState<Record<string, Phase[]>>(() => toCells(view));
     const [message, setMessage] = useState("");
-    useEffect(() => setCells(toCells(view)), [view]);
+    // Follow a reloaded view during render, not in an effect: an effect could flush
+    // after the first click and overwrite it.
+    const [shown, setShown] = useState(view);
+    if (view !== shown) {
+        setShown(view);
+        setCells(toCells(view));
+    }
     function toggle(toneSet: string, target: string, phase: Phase) {
         setCells((current) => {
             const existing = current[key(toneSet, target)] ?? [];
@@ -168,10 +174,6 @@ export function QuietHoursEditor({
     const [timezone, setTimezone] = useState(toneSet.timezone ?? "");
     const [windows, setWindows] = useState<Window[]>(toneSet.quiet_hours);
     const [message, setMessage] = useState("");
-    useEffect(() => {
-        setTimezone(toneSet.timezone ?? "");
-        setWindows(toneSet.quiet_hours);
-    }, [toneSet]);
     const update = (index: number, next: Partial<Window>) =>
         setWindows((items) => items.map((item, i) => (i === index ? { ...item, ...next } : item)));
     const toggleIn = (values: string[], value: string) =>
@@ -319,6 +321,9 @@ export function Routing() {
             )}
             {view && toneSet && (
                 <QuietHoursEditor
+                    // Remount per tone set instead of syncing state from props in an
+                    // effect, which could overwrite an edit made before it flushed.
+                    key={toneSet.id}
                     toneSet={toneSet}
                     targets={view.targets}
                     onSaved={() => void reload()}

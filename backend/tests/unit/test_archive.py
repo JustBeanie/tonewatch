@@ -660,6 +660,35 @@ async def test_kill_after_audio_put_resumes_without_duplicates(
 
 
 @pytest.mark.asyncio
+async def test_a_wake_during_dispatch_is_not_lost(
+    sessions: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service = ArchiveService(
+        _config(_target()), EventBus(), sessions, clock=Clock(STARTED), poll_interval_s=60.0
+    )
+    calls = 0
+    second = asyncio.Event()
+
+    async def dispatch() -> list[asyncio.Task[None]]:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            # A requeue lands after the first dispatch has already queried due jobs.
+            service._wake.set()
+        else:
+            second.set()
+        return []
+
+    monkeypatch.setattr(service, "dispatch", dispatch)
+    await service.start()
+    try:
+        async with asyncio.timeout(2):
+            await second.wait()
+    finally:
+        await service.stop()
+
+
+@pytest.mark.asyncio
 async def test_late_enrichment_overwrites_only_the_sidecar(
     sessions: Any, tmp_path: Path, fake_s3: FakeS3
 ) -> None:

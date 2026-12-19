@@ -302,11 +302,13 @@ class ArchiveService:
 
     async def _loop(self) -> None:
         while True:
+            # Clear before dispatching: a wake set while dispatch runs (a requeue that
+            # landed after its query) must survive, or that job waits a full poll interval.
+            self._wake.clear()
             try:
                 await self.dispatch()
             except Exception:
                 LOGGER.exception("archive dispatch failed")
-            self._wake.clear()
             with suppress(TimeoutError):
                 await asyncio.wait_for(self._wake.wait(), self.poll_interval_s)
 
