@@ -83,6 +83,53 @@ jobs:
       - run: uv sync --project backend
       - run: uv run --project backend python backend/scripts/run_pytest.py -v
       - run: uv run --project backend python backend/scripts/check_package_coverage.py
+  s3-contract:
+    permissions: {contents: read}
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    services:
+      minio:
+        # The upstream minio/minio image is no longer published for anonymous pulls; this is
+        # the frozen Bitnami build of MinIO RELEASE 2025-07-23, pinned by its index digest.
+        image: bitnamilegacy/minio:2025.7.23-debian-12-r5@sha256:6dabb4a2088c9a79908de3bc05f4586c23ad2182c8908e7e3acbf61c1467fb20
+        env:
+          MINIO_ROOT_USER: tonewatch-ci
+          MINIO_ROOT_PASSWORD: tonewatch-ci-not-a-secret
+          MINIO_DEFAULT_BUCKETS: tonewatch
+        ports: ["9000:9000"]
+    env:
+      TONEWATCH_TEST_S3_ENDPOINT: http://127.0.0.1:9000
+      TONEWATCH_TEST_S3_BUCKET: tonewatch
+      TONEWATCH_TEST_S3_ACCESS_KEY: tonewatch-ci
+      TONEWATCH_TEST_S3_SECRET_KEY: tonewatch-ci-not-a-secret
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with: {persist-credentials: false}
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libportaudio2
+      - run: uv sync --project backend
+      - name: Wait for MinIO
+        run: |
+          for _ in $(seq 60); do
+            curl -fsS http://127.0.0.1:9000/minio/health/ready && exit 0
+            sleep 2
+          done
+          exit 1
+      - run: >-
+          uv run --project backend python backend/scripts/run_pytest.py
+          backend/tests/integration/test_archive_minio.py -v --no-cov -rs
+          --junitxml="$RUNNER_TEMP/s3-contract.xml"
+      - name: Fail if the contract tests skipped
+        run: |
+          uv run --project backend python - "$RUNNER_TEMP/s3-contract.xml" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          suite = ET.parse(sys.argv[1]).getroot().find("testsuite")
+          tests, skipped = int(suite.get("tests")), int(suite.get("skipped"))
+          print(f"s3 contract: {tests} tests, {skipped} skipped")
+          sys.exit(0 if tests >= 3 and skipped == 0 else 1)
+          PY
   lint-python:
     permissions: {contents: read}
     timeout-minutes: 10

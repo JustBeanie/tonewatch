@@ -10,7 +10,9 @@ from tonewatch.storage.models import AuditEvent
 
 _SECRET_WORDS = ("password", "secret", "token", "authorization", "cookie", "csrf")
 _SECRET_PLURAL_WORDS = frozenset(f"{word}s" for word in _SECRET_WORDS)
-_EXPLICIT_SECRET_KEYS = frozenset({"api_key", "private_key", "passphrase", "x-api-key"})
+_EXPLICIT_SECRET_KEYS = frozenset(
+    {"api_key", "private_key", "passphrase", "x-api-key", "secret_access_key"}
+)
 
 
 def format_expiry_timestamp(value: float | None) -> str | None:

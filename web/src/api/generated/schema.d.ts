@@ -1404,6 +1404,8 @@ export interface components {
             agencies?: components["schemas"]["Agency"][];
             /** Alert Targets */
             alert_targets?: (components["schemas"]["MqttTarget"] | components["schemas"]["MeshtasticTarget"] | components["schemas"]["WebhookTarget"] | components["schemas"]["ScriptTarget"] | components["schemas"]["AppriseTarget"])[];
+            /** Archive Targets */
+            archive_targets?: components["schemas"]["S3ArchiveTarget"][];
             /** Cad Feeds */
             cad_feeds?: components["schemas"]["CadFeed"][];
             discovery?: components["schemas"]["DiscoveryConfig"];
@@ -1487,6 +1489,23 @@ export interface components {
             type: "apprise";
             /** Url Secrets */
             url_secrets: string[] | "[REDACTED]";
+        };
+        /**
+         * ArchiveFilters
+         * @description Which finished calls one archive target receives; empty lists mean all.
+         */
+        ArchiveFilters: {
+            /** Agencies */
+            agencies?: string[];
+            /**
+             * Skip Drills
+             * @default true
+             */
+            skip_drills: boolean;
+            /** Sources */
+            sources?: string[];
+            /** Tone Sets */
+            tone_sets?: string[];
         };
         /**
          * BackupRequest
@@ -2192,6 +2211,90 @@ export interface components {
              * @enum {string}
              */
             type: "rtlsdr";
+        };
+        /**
+         * S3ArchiveTarget
+         * @description An S3-compatible bucket (AWS, MinIO, Cloudflare R2, Backblaze B2).
+         */
+        S3ArchiveTarget: {
+            /** Access Key Id */
+            access_key_id: string;
+            /**
+             * Allow Insecure Http
+             * @default false
+             */
+            allow_insecure_http: boolean;
+            /**
+             * Allow Private Endpoint
+             * @default false
+             */
+            allow_private_endpoint: boolean;
+            /** Bucket */
+            bucket: string;
+            /**
+             * Concurrency
+             * @default 2
+             */
+            concurrency: number;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** Endpoint Url */
+            endpoint_url?: string | null;
+            filters?: components["schemas"]["ArchiveFilters"];
+            /** Id */
+            id: string;
+            /**
+             * Index Jsonl
+             * @default false
+             */
+            index_jsonl: boolean;
+            /**
+             * Max Age Hours
+             * @default 72
+             */
+            max_age_hours: number;
+            /**
+             * Max Attempts
+             * @default 10
+             */
+            max_attempts: number;
+            /** Name */
+            name: string;
+            /**
+             * Path Style
+             * @default false
+             */
+            path_style: boolean;
+            /**
+             * Path Template
+             * @default {agency}/{yyyy}/{mm}/{dd}/{started_at:%H%M%S}_{tone_set}_{call_id}
+             */
+            path_template: string;
+            /**
+             * Region
+             * @default us-east-1
+             */
+            region: string;
+            /**
+             * Retention
+             * @default copy
+             * @enum {string}
+             */
+            retention: "copy" | "offload";
+            /** Secret Access Key */
+            secret_access_key: string;
+            /** Sse */
+            sse?: ("AES256" | "aws:kms") | null;
+            /** Storage Class */
+            storage_class?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "s3";
         };
         /** ScriptTarget */
         ScriptTarget: {

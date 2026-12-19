@@ -17,6 +17,7 @@ from sqlalchemy import select
 from tonewatch.admin.alerts import AdminAlertEngine
 from tonewatch.admin.health import ChannelHealth, StorageScanner, bounded_error, storage_forecast
 from tonewatch.alerts.dispatcher import AlertDispatcher
+from tonewatch.archive.service import ArchiveService
 from tonewatch.cad.correlate import CadCorrelationService
 from tonewatch.cad.feed import CadFeedRunner
 from tonewatch.events import EventBus, FeedHealthChanged
@@ -127,6 +128,7 @@ class Supervisor:
         self.cad_correlation = CadCorrelationService(
             config, bus, session_factory, clock=lambda: datetime.now(UTC)
         )
+        self.archive = ArchiveService(config, bus, session_factory)
 
     def _default_cad_client(self, feed: Any) -> Any:
         """Build an aiomqtt client from a feed; tests inject this factory."""
@@ -152,6 +154,7 @@ class Supervisor:
         if self.settings is not None:
             await self.persistence.reconcile_orphans(self.settings.recording_path)
         await self.alerts.start()
+        await self.archive.start()
         await self.admin_alerts.start()
         if self.config.admin_alerts.enabled:
             self._admin_task = asyncio.create_task(
@@ -209,6 +212,7 @@ class Supervisor:
         else:
             await self.persistence.stop(timeout_s=drain_budget)
         await self.alerts.stop()
+        await self.archive.stop()
         if self._admin_task is not None:
             self._admin_task.cancel()
             await asyncio.gather(self._admin_task, return_exceptions=True)
@@ -256,6 +260,7 @@ class Supervisor:
         self.persistence.config = config
         await self.cad_correlation.reload(config)
         await self.alerts.reload(config)
+        await self.archive.reload(config)
         await self.admin_alerts.reload(config.admin_alerts)
         if not config.admin_alerts.enabled and self._admin_task is not None:
             self._admin_task.cancel()
