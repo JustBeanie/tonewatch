@@ -13,13 +13,13 @@ Edit both in the web UI under **Alert routing**, or through the API.
 
 ## Call phases
 
-A call can produce four alert events. The matrix groups them into three phases:
+A call can produce five alert events. The matrix groups them into three phases:
 
 | Matrix phase | Alert events | Apprise template |
 | --- | --- | --- |
 | `pre_alert` | `pre_alert` | `pre_alert_template` |
 | `final` | `recording_ready`, `closed` | `final_template` |
-| `enriched` | `call_enriched` | `enriched_template` |
+| `enriched` | `call_enriched`, `call_transcribed` | `enriched_template`, `transcribed_template` |
 
 A target still only receives the events it subscribes to (`events`, or `phases`
 for Meshtastic). A matrix cell can narrow that list but never widen it, so the

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { request } from "../../api/client";
+import { TranscriptionSettings } from "./TranscriptionSettings";
 export function Settings() {
     const [auth, setAuth] = useState<{ authenticated: boolean; password_required: boolean }>();
     const [ready, setReady] = useState<boolean>();
@@ -62,6 +63,7 @@ export function Settings() {
                 </p>
                 {saved && <p role="status">{saved}</p>}
             </section>
+            <TranscriptionSettings />
             <p>
                 Retention, MQTT, input devices, and other deployment settings are configured in
                 config.yaml / add-on options.

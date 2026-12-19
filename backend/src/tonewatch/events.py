@@ -62,6 +62,8 @@ class CallClosed:
     test: bool = False
     drill: bool = False
     drill_keep: bool = False
+    voice_offset_s: float | None = None
+    """Seconds into the recording where the voice after the tone burst begins."""
 
 
 @dataclass(frozen=True)
@@ -71,6 +73,21 @@ class CallEnriched:
     incident_id: str
     incident: dict[str, Any]
     matched_at: datetime
+    test: bool = False
+    drill: bool = False
+
+
+@dataclass(frozen=True)
+class CallTranscribed:
+    """A transcript stored for a closed call; published after, never before, CallClosed."""
+
+    call_id: UUID
+    text: str
+    engine: str
+    model: str | None
+    language: str | None
+    created_at: datetime
+    source_id: str = ""
     test: bool = False
     drill: bool = False
 
@@ -168,6 +185,7 @@ Event = (
     | FeedHealthChanged
     | CallClosed
     | CallEnriched
+    | CallTranscribed
     | ConfigChanged
     | ChannelLevel
     | SquelchChanged

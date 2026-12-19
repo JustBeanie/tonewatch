@@ -104,6 +104,7 @@ class CallFacts:
     started_at: datetime
     tone_sets: list[ToneSetFacts] = field(default_factory=list)
     cad_incidents: list[dict[str, Any]] = field(default_factory=list)
+    transcript: dict[str, Any] | None = None
 
     @property
     def primary(self) -> ToneSetFacts | None:
@@ -155,7 +156,7 @@ def build_sidecar(
         "agency": _agency(primary) if primary is not None else None,
         "tone_sets": tone_sets,
         "cad_incidents": facts.cad_incidents,
-        "transcript": None,
+        "transcript": facts.transcript,
         "recordings": [
             {
                 "file": item.file,

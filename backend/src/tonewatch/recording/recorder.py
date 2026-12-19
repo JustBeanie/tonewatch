@@ -12,6 +12,9 @@ import numpy as np
 
 from tonewatch.events import CallClosed, EventBus, RecordingReady
 
+# Tonal spans closer than this belong to one page burst; voice starts after the burst.
+TONE_BURST_GAP_S = 1.0
+
 if TYPE_CHECKING:
     from tonewatch.config.models import RecordingPolicy, ToneSet
     from tonewatch.dsp.engine import EngineOutput
@@ -53,6 +56,8 @@ class CallRecorder:
         self._silence_s = 0.0
         self._captured_end_s = 0.0
         self._hit_cap = False
+        self._first_detection_s: float | None = None
+        self.voice_offset_s: float | None = None
 
     async def __call__(
         self,
@@ -95,6 +100,7 @@ class CallRecorder:
             self.start_s = start if start is not None else frame.stream_time_s
             self._captured_end_s = ring.end_stream_time_s or frame.stream_time_s
             self.last_detection_s = frame.stream_time_s
+            self._first_detection_s = frame.stream_time_s
             self.max_s = policy.max_s
             self.post_s = policy.post_s
             self.silence_stop_s = policy.silence_stop_s
@@ -154,6 +160,8 @@ class CallRecorder:
 
     def _trim(self) -> np.ndarray:
         raw = np.concatenate(self.samples) if self.samples else np.zeros(0, dtype=np.float32)
+        if self.start_s is not None and self._first_detection_s is not None:
+            self.voice_offset_s = max(0.0, self._first_detection_s - self.start_s)
         if self.start_s is None or not self.spans:
             return raw
         cuts = sorted(
@@ -171,6 +179,8 @@ class CallRecorder:
                 merged[-1][1] = max(merged[-1][1], right)
             else:
                 merged.append([left, right])
+        if merged:
+            self.voice_offset_s = self._voice_offset_s(merged)
         pieces: list[np.ndarray] = []
         cursor = 0
         for left, right in merged:
@@ -189,6 +199,16 @@ class CallRecorder:
             target = round(self.max_s * 16_000)
             result = np.pad(result[:target], (0, max(0, target - result.size)))
         return result
+
+    @staticmethod
+    def _voice_offset_s(merged: list[list[int]]) -> float:
+        """Return the trimmed-output position right after the first tone burst."""
+        burst_end, removed = merged[0][1], 0
+        for left, right in merged:
+            if left - burst_end > TONE_BURST_GAP_S * 16_000:
+                break
+            burst_end, removed = right, removed + right - left
+        return (burst_end - removed) / 16_000
 
     async def finish(self) -> RecordingResult | None:
         if self.call is None:
@@ -237,7 +257,13 @@ class CallRecorder:
                 )
             self.bus.publish(
                 CallClosed(
-                    call.id, "recorded", call.source_id, call.drill, call.drill, call.drill_keep
+                    call.id,
+                    "recorded",
+                    call.source_id,
+                    call.drill,
+                    call.drill,
+                    call.drill_keep,
+                    self.voice_offset_s,
                 )
             )
         result = RecordingResult(str(call.id), tuple(files))
@@ -260,3 +286,5 @@ class CallRecorder:
         self._silence_s = 0.0
         self._captured_end_s = 0.0
         self._hit_cap = False
+        self._first_detection_s = None
+        self.voice_offset_s = None

@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import select
 
 from tonewatch.api.deps import _dump, authenticated, base_path
+from tonewatch.archive.service import transcript_document
 from tonewatch.storage.models import (
     AlertAttempt,
     CadIncident,
@@ -27,7 +28,14 @@ def _call_dump(call: Call, *, has_cad: bool = False) -> dict[str, Any]:
         "source_id": call.source_id,
         "status": call.status,
         "has_cad": has_cad,
+        "has_transcript": call.transcript_text is not None,
     }
+
+
+def _like_pattern(text: str) -> str:
+    """Escape LIKE wildcards so a search matches the literal text."""
+    escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
 
 
 async def _rows(request: Request, statement: Any) -> list[Any]:
@@ -43,6 +51,7 @@ async def list_calls(
     agency_id: str | None = None,
     since: datetime | None = None,
     until: datetime | None = None,
+    q: str | None = Query(default=None, max_length=200),
     limit: int = Query(default=50, ge=1),
     cursor: int = Query(default=0, ge=0),
 ) -> dict[str, Any]:
@@ -54,6 +63,10 @@ async def list_calls(
         statement = statement.where(Call.started_at >= since)
     if until:
         statement = statement.where(Call.started_at <= until)
+    if q and q.strip():
+        statement = statement.where(
+            Call.transcript_text.ilike(_like_pattern(q.strip()), escape="\\")
+        )
     rows = await _rows(request, statement)
     if toneset_id:
         tone_rows = await _rows(
@@ -129,6 +142,7 @@ async def call_detail(request: Request, call_id: UUID) -> dict[str, Any]:
     prefix = base_path(request)
     return {
         **_call_dump(call, has_cad=bool(links)),
+        "transcript": transcript_document(call),
         "tone_sets": [
             {
                 "toneset_id": row.toneset_id,

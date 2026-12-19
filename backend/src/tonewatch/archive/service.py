@@ -28,7 +28,7 @@ from tonewatch.archive.sidecar import (
     render_key,
 )
 from tonewatch.cad.correlate import _incident_payload
-from tonewatch.events import CallClosed, CallEnriched, EventBus, Subscription
+from tonewatch.events import CallClosed, CallEnriched, CallTranscribed, EventBus, Subscription
 from tonewatch.storage.models import (
     ArchiveJob,
     CadIncident,
@@ -181,7 +181,7 @@ class ArchiveService:
             try:
                 if isinstance(event, CallClosed) and event.status == "recorded":
                     await self.enqueue(event.call_id, source_id=event.source_id, drill=event.drill)
-                elif isinstance(event, CallEnriched):
+                elif isinstance(event, (CallEnriched, CallTranscribed)):
                     await self.requeue_sidecar(event.call_id)
             except Exception:
                 LOGGER.exception("archive enqueue failed", call_id=str(event_call_id(event)))
@@ -237,7 +237,7 @@ class ArchiveService:
         return created
 
     async def requeue_sidecar(self, call_id: UUID) -> None:
-        """Re-run finished jobs after late CAD enrichment; only the sidecar changes."""
+        """Re-run finished jobs after late enrichment or a transcript; only the sidecar changes."""
         if not self._targets():
             return
         now = self.clock()
@@ -547,4 +547,19 @@ async def load_call_facts(session: Any, call_id: UUID) -> CallFacts | None:
             for row in tone_rows
         ],
         cad_incidents=incidents,
+        transcript=transcript_document(call),
     )
+
+
+def transcript_document(call: Call) -> dict[str, Any] | None:
+    """Return the sidecar ``transcript`` object for a call, or ``None`` without one."""
+    if call.transcript_text is None:
+        return None
+    created = call.transcript_created_at
+    return {
+        "text": call.transcript_text,
+        "engine": call.transcript_engine,
+        "model": call.transcript_model,
+        "language": call.transcript_language,
+        "created_at": as_utc(created).isoformat() if created is not None else None,
+    }

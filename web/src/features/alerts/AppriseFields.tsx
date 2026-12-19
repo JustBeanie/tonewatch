@@ -4,6 +4,7 @@ export type AppriseForm = {
     pre_alert_template: string;
     final_template: string;
     enriched_template: string;
+    transcribed_template: string;
     include_audio: boolean;
     allow_private_hosts: boolean;
     extra_schemes: string;
@@ -15,6 +16,7 @@ export const initialApprise: AppriseForm = {
     pre_alert_template: "{agency} {tone_set} paged at {time} on {source}.",
     final_template: "{agency} {tone_set} call from {time}: {phase}.",
     enriched_template: "{incident_type} at {incident_address} ({agency}, {time}).",
+    transcribed_template: "{agency} {tone_set} at {time}: {transcript}",
     include_audio: false,
     allow_private_hosts: false,
     extra_schemes: "",
@@ -37,6 +39,7 @@ const TEMPLATES = [
     ["pre_alert_template", "Pre-alert template"],
     ["final_template", "Final template"],
     ["enriched_template", "CAD details template"],
+    ["transcribed_template", "Transcript template"],
 ] as const;
 
 type Props = {

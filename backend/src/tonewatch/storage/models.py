@@ -36,6 +36,14 @@ class Call(Base):
     drill_keep: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="0"
     )
+    # The transcript lives on the call row so deleting the call always deletes it.
+    transcript_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    transcript_engine: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    transcript_model: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    transcript_language: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    transcript_created_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     tone_sets: Mapped[list["CallToneSet"]] = relationship(cascade="all, delete-orphan")
     recordings: Mapped[list["Recording"]] = relationship(cascade="all, delete-orphan")
     alerts: Mapped[list["AlertAttempt"]] = relationship(cascade="all, delete-orphan")

@@ -1461,6 +1461,7 @@ export interface components {
             sources?: (components["schemas"]["SoundcardSource"] | components["schemas"]["StreamSource"] | components["schemas"]["RtlSdrSource"] | components["schemas"]["FileSource"])[];
             /** Tone Sets */
             tone_sets?: components["schemas"]["ToneSet"][];
+            transcription?: components["schemas"]["TranscriptionConfig"];
         };
         /**
          * AppriseTarget
@@ -1483,7 +1484,7 @@ export interface components {
              */
             enriched_template: string;
             /** Events */
-            events?: ("pre_alert" | "recording_ready" | "closed" | "call_enriched")[];
+            events?: ("pre_alert" | "recording_ready" | "closed" | "call_enriched" | "call_transcribed")[];
             /** Extra Schemes */
             extra_schemes?: string[];
             /**
@@ -1527,6 +1528,11 @@ export interface components {
              * @default ToneWatch: {agency_short} {tone_set}
              */
             title_template: string;
+            /**
+             * Transcribed Template
+             * @default {agency} {tone_set} at {time}: {transcript}
+             */
+            transcribed_template: string;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -2166,7 +2172,7 @@ export interface components {
              */
             enabled: boolean;
             /** Events */
-            events?: ("pre_alert" | "recording_ready" | "closed" | "tone_discovered" | "call_enriched")[];
+            events?: ("pre_alert" | "recording_ready" | "closed" | "tone_discovered" | "call_enriched" | "call_transcribed")[];
             /**
              * Ha Discovery
              * @default true
@@ -2208,6 +2214,27 @@ export interface components {
             type: "mqtt";
             /** Username */
             username?: string | null;
+        };
+        /**
+         * OpenAITranscriptionConfig
+         * @description An OpenAI-compatible ``/v1/audio/transcriptions`` endpoint.
+         */
+        OpenAITranscriptionConfig: {
+            /**
+             * Api Key
+             * @default
+             */
+            api_key: string;
+            /**
+             * Base Url
+             * @default https://api.openai.com
+             */
+            base_url: string;
+            /**
+             * Model
+             * @default whisper-1
+             */
+            model: string;
         };
         /** OrphanApply */
         OrphanApply: {
@@ -2486,7 +2513,7 @@ export interface components {
              */
             enabled: boolean;
             /** Events */
-            events?: ("pre_alert" | "recording_ready" | "closed" | "tone_discovered" | "call_enriched")[];
+            events?: ("pre_alert" | "recording_ready" | "closed" | "tone_discovered" | "call_enriched" | "call_transcribed")[];
             /** Executable */
             executable: string;
             /** Id */
@@ -2743,6 +2770,61 @@ export interface components {
             tol_pct: number;
         };
         /**
+         * TranscriptionConfig
+         * @description Optional out-of-process call transcription; off by default.
+         */
+        TranscriptionConfig: {
+            /** Agency Prompts */
+            agency_prompts?: {
+                [key: string]: string;
+            };
+            /**
+             * Allow Insecure Http
+             * @default false
+             */
+            allow_insecure_http: boolean;
+            /**
+             * Allow Private Hosts
+             * @default false
+             */
+            allow_private_hosts: boolean;
+            /**
+             * Enabled
+             * @default false
+             */
+            enabled: boolean;
+            /**
+             * Engine
+             * @default wyoming
+             * @enum {string}
+             */
+            engine: "wyoming" | "openai";
+            /** Language */
+            language?: string | null;
+            /**
+             * Max Audio S
+             * @default 120
+             */
+            max_audio_s: number;
+            openai?: components["schemas"]["OpenAITranscriptionConfig"];
+            /**
+             * Prompt
+             * @default
+             */
+            prompt: string;
+            /**
+             * Queue Size
+             * @default 8
+             */
+            queue_size: number;
+            /**
+             * Timeout S
+             * @default 60
+             */
+            timeout_s: number;
+            wyoming?: components["schemas"]["WyomingEngineConfig"];
+        };
+        /**
          * UIPasswordChangeRequest
          * @description Request body for setting or changing the UI password.
          */
@@ -2851,7 +2933,7 @@ export interface components {
              */
             enabled: boolean;
             /** Events */
-            events?: ("pre_alert" | "recording_ready" | "closed" | "tone_discovered" | "call_enriched")[];
+            events?: ("pre_alert" | "recording_ready" | "closed" | "tone_discovered" | "call_enriched" | "call_transcribed")[];
             /** Id */
             id: string;
             /**
@@ -2876,6 +2958,24 @@ export interface components {
              * Format: uri
              */
             url: string;
+        };
+        /**
+         * WyomingEngineConfig
+         * @description A Wyoming speech-to-text server, such as the Home Assistant faster-whisper add-on.
+         */
+        WyomingEngineConfig: {
+            /**
+             * Host
+             * @default core-whisper
+             */
+            host: string;
+            /** Model */
+            model?: string | null;
+            /**
+             * Port
+             * @default 10300
+             */
+            port: number;
         };
         /**
          * TokenRotationRequest
@@ -4500,6 +4600,7 @@ export interface operations {
                 agency_id?: string | null;
                 since?: string | null;
                 until?: string | null;
+                q?: string | null;
                 limit?: number;
                 cursor?: number;
             };

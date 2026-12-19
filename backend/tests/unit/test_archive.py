@@ -220,6 +220,13 @@ def _facts() -> CallFacts:
                 "delta_s": 53.0,
             }
         ],
+        transcript={
+            "text": "Engine 5 respond to 100 Example Ave",
+            "engine": "wyoming",
+            "model": None,
+            "language": "en",
+            "created_at": "2026-03-04T05:07:30+00:00",
+        },
     )
 
 
@@ -240,7 +247,11 @@ def test_sidecar_matches_golden_and_schema() -> None:
     golden = json.loads(GOLDEN.read_text(encoding="utf-8"))
     assert {**document, "tonewatch_version": "0.0.0"} == golden
     assert encode_sidecar(document) == encode_sidecar(dict(document))
-    assert document["schema"] == "tonewatch.call/1" and document["transcript"] is None
+    assert document["schema"] == "tonewatch.call/1"
+    assert document["transcript"] == _facts().transcript
+    jsonschema.validate({**document, "transcript": None}, schema)
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate({**document, "transcript": {"text": "x"}}, schema)
 
 
 def test_sidecar_schema_rejects_unknown_versions() -> None:
