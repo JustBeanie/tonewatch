@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.7.0](https://github.com/JustBeanie/tonewatch/compare/v0.6.4...v0.7.0) (2026-12-19)
+
+
+### Features
+
+* **alerts:** Apprise notification target ([#45](https://github.com/JustBeanie/tonewatch/issues/45)) ([b02f80b](https://github.com/JustBeanie/tonewatch/commit/b02f80b10dcc5511ebef899412eaec7f552816a3))
+* **alerts:** per-tone-set quiet hours and target routing matrix ([#47](https://github.com/JustBeanie/tonewatch/issues/47)) ([001a530](https://github.com/JustBeanie/tonewatch/commit/001a53047a3611876dd5060d24c5c3ff3c80d199))
+* **archive:** admin UI, test connection, health, backfill, offload and docs ([#50](https://github.com/JustBeanie/tonewatch/issues/50)) ([c2786c4](https://github.com/JustBeanie/tonewatch/commit/c2786c429c2b6984fa3598949b57c0cd39b4f7f0))
+* **archive:** durable outbox, call sidecar and S3 backend ([#46](https://github.com/JustBeanie/tonewatch/issues/46)) ([9f82daa](https://github.com/JustBeanie/tonewatch/commit/9f82daa1dc5889345c081fcfbd4951fabaabf158))
+* **archive:** WebDAV and Google Drive backends ([#48](https://github.com/JustBeanie/tonewatch/issues/48)) ([1239c62](https://github.com/JustBeanie/tonewatch/commit/1239c62b8b969fa66f7825db9228f2e1001b9e77))
+* **transcribe:** optional call transcription via Wyoming or an OpenAI-compatible endpoint ([#49](https://github.com/JustBeanie/tonewatch/issues/49)) ([bdb3ff9](https://github.com/JustBeanie/tonewatch/commit/bdb3ff9c878fbaed6202c9b970ca62c26b656f4e))
+
+
+### Bug Fixes
+
+* **security:** S6 review of the HA integration, add-on and 0.7.0 egress ([#51](https://github.com/JustBeanie/tonewatch/issues/51)) ([77a5518](https://github.com/JustBeanie/tonewatch/commit/77a5518629d3d3cf5aeb7865d2de196a30fb893e))
+
 ## [0.6.4](https://github.com/JustBeanie/tonewatch/compare/v0.6.3...v0.6.4) (2026-12-05)
 
 
