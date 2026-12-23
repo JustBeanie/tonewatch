@@ -1,43 +1,55 @@
+/* ToneWatch's colors and home banner, on top of the shared docs theme. */
 [data-md-color-scheme="slate"] {
-  --md-default-bg-color: #071924;
-  --md-default-fg-color: #e2edf0;
-  --md-default-fg-color--light: #bfd1d9;
-  --md-primary-fg-color: #031422;
-  --md-primary-bg-color: #fff0da;
-  --md-accent-fg-color: #ffb469;
-  --md-typeset-a-color: #ff952f;
+  --night: #071924;
+  --felt: #102937;
+  --seam: #294351;
+  --chalk: #fff0da;
+  --chalk-soft: #bfd1d9;
+  --yarn: #ff952f;
+  --yarn-light: #ffb469;
+  --md-default-bg-color--light: #07192499;
+  --md-default-fg-color--lighter: #bfd1d966;
+  --md-default-fg-color--lightest: #bfd1d924;
+  --md-typeset-color: #e2edf0;
+  --md-primary-fg-color--dark: #03111b;
   --md-code-bg-color: #03131f;
   --md-code-fg-color: #fff0da;
+  --md-accent-fg-color--transparent: #ff952f1f;
   --md-footer-bg-color: #04131e;
+  --md-footer-bg-color--dark: #020f17;
 }
-.md-header { border-bottom: 1px solid #294351; }
-.md-header__button.md-logo img { width: 1.55rem; height: 1.55rem; }
-.md-typeset h1, .md-typeset h2, .md-typeset h3 {
-  color: #fff0da;
-  font-weight: 700;
-  letter-spacing: -.025em;
-}
-.md-typeset pre > code, .md-typeset table:not([class]) {
-  border: 1px solid #294351;
+.md-typeset h2, .md-typeset h3 { color: var(--chalk); }
+.md-typeset pre > code {
+  border: 1px solid var(--seam);
   border-radius: .45rem;
 }
-.md-typeset .md-button { color: #ffb469; border-radius: .4rem; }
-.md-typeset .md-button--primary {
-  background: #ff952f;
-  border-color: #ff952f;
-  color: #031422;
-}
-.md-typeset .md-button:is(:hover, :focus) {
-  background: #ffbf77;
-  border-color: #ffbf77;
-  color: #031422;
+.bn-knit {
+  height: 3px;
+  background: linear-gradient(90deg, #f96514, #ffc075 22%, #164453 65%, var(--night));
 }
 .md-typeset .masthead { margin: 0; }
-.masthead img { display: block; width: 100%; border-radius: .65rem; }
+.masthead img { display: block; width: 100%; height: auto; border-radius: .65rem; }
 .md-typeset .routes {
   display: flex;
   flex-wrap: wrap;
   gap: .6rem;
+}
+.md-typeset .routes .md-button {
+  border-color: #6a8695;
+  color: var(--chalk);
+  text-decoration: none;
+}
+.md-typeset .routes .md-button:hover {
+  border-color: var(--yarn-light);
+  color: var(--yarn-light);
+}
+.md-typeset .routes .md-button--primary {
+  border-color: var(--yarn);
+  color: #031422;
+}
+.md-typeset .routes .md-button--primary:hover {
+  background: var(--yarn-light);
+  color: #031422;
 }
 @media (max-width: 38rem) {
   .md-main__inner:has(.masthead) { margin-top: 0; }

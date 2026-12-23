@@ -1,6 +1,6 @@
 ---
-title: ToneWatch
 hide:
+  - navigation
   - toc
 ---
 
@@ -28,6 +28,7 @@ live; you are responsible for complying with the rules that apply to you.
 - Check [Home Assistant add-on availability](install/home-assistant-addon.md).
 
 ## Configure your receiver
+
 - [Tune detection](guide/tuning.md) when pages are missed or false positives occur.
 - [Troubleshoot a recording](guide/troubleshooting.md) with the analyzer.
 - [Import a `tones.cfg` file](guide/importing-tones-cfg.md).
