@@ -1,4 +1,21 @@
 site_name: ToneWatch
+site_url: https://justbeanie.github.io/tonewatch/
+repo_url: https://github.com/JustBeanie/tonewatch
+repo_name: JustBeanie/tonewatch
+theme:
+  name: material
+  logo: assets/tower.svg
+  favicon: assets/tower.svg
+  font: false
+  palette:
+    scheme: slate
+    primary: custom
+    accent: custom
+extra_css:
+  - assets/alpine.css
+markdown_extensions:
+  - attr_list
+  - md_in_html
 strict: true
 site_dir: site
 exclude_docs: |
