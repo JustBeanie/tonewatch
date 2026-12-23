@@ -4,6 +4,7 @@ hide:
   - toc
 ---
 
+<!-- markdownlint-disable MD013 MD033 -- the banner and buttons need HTML -->
 <h1 class="masthead"><img src="assets/tonewatch.webp" alt="ToneWatch — Two-tone radio paging" width="1942" height="809"></h1>
 
 ToneWatch listens for two-tone and long-tone pages, records the dispatch that
