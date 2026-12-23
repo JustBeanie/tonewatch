@@ -73,7 +73,7 @@ Using a scanner with a sound card, or an RTL-SDR dongle? Swap in [`compose.sound
 | 🐳 Docker (Linux, amd64 or arm64) | [Docker guide](https://justbeanie.github.io/tonewatch/install/docker/) |
 | 🍓 Raspberry Pi (64-bit OS) | [Raspberry Pi guide](https://justbeanie.github.io/tonewatch/install/raspberry-pi/) |
 | 🪟 Windows | Download the zip from the [latest release](https://github.com/JustBeanie/tonewatch/releases/latest), then follow the [Windows guide](https://justbeanie.github.io/tonewatch/windows/) |
-| 🏠 Home Assistant OS | Preview: experimental app in [JustBeanie/ha-addons](https://github.com/JustBeanie/ha-addons) ([status](https://justbeanie.github.io/tonewatch/install/home-assistant-addon/)) |
+| 🏠 Home Assistant OS | Experimental app in [JustBeanie/ha-addons](https://github.com/JustBeanie/ha-addons) ([install steps](https://justbeanie.github.io/tonewatch/install/home-assistant-addon/)) |
 
 Already using a `tones.cfg` file from another tool? [Import it](https://justbeanie.github.io/tonewatch/guide/importing-tones-cfg/) instead of retyping your tone sets.
 

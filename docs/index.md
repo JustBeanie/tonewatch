@@ -26,7 +26,7 @@ live; you are responsible for complying with the rules that apply to you.
 
 - [Set up a Raspberry Pi](install/raspberry-pi.md).
 - [Install the native Windows build](windows.md).
-- Check [Home Assistant add-on availability](install/home-assistant-addon.md).
+- [Install the Home Assistant app](install/home-assistant-addon.md).
 
 ## Configure your receiver
 

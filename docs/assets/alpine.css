@@ -27,6 +27,8 @@
   height: 3px;
   background: linear-gradient(90deg, #f96514, #ffc075 22%, #164453 65%, var(--night));
 }
+.md-typeset .md-button { text-decoration: none; }
+.md-typeset td code { word-break: keep-all; overflow-wrap: normal; }
 .md-typeset .masthead { margin: 0; }
 .masthead img { display: block; width: 100%; height: auto; border-radius: .65rem; }
 .md-typeset .routes {

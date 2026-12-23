@@ -40,7 +40,7 @@ nav:
   - Install:
       - Docker: install/docker.md
       - Raspberry Pi: install/raspberry-pi.md
-      - Home Assistant add-on: install/home-assistant-addon.md
+      - Home Assistant app: install/home-assistant-addon.md
       - Windows: windows.md
   - Use ToneWatch:
       - Find tone frequencies: guide/finding-frequencies.md
