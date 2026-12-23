@@ -1,0 +1,60 @@
+/* ToneWatch's colors and home banner, on top of the shared docs theme. */
+[data-md-color-scheme="slate"] {
+  --night: #071924;
+  --felt: #102937;
+  --seam: #294351;
+  --chalk: #fff0da;
+  --chalk-soft: #bfd1d9;
+  --yarn: #ff952f;
+  --yarn-light: #ffb469;
+  --md-default-bg-color--light: #07192499;
+  --md-default-fg-color--lighter: #bfd1d966;
+  --md-default-fg-color--lightest: #bfd1d924;
+  --md-typeset-color: #e2edf0;
+  --md-primary-fg-color--dark: #03111b;
+  --md-code-bg-color: #03131f;
+  --md-code-fg-color: #fff0da;
+  --md-accent-fg-color--transparent: #ff952f1f;
+  --md-footer-bg-color: #04131e;
+  --md-footer-bg-color--dark: #020f17;
+}
+.md-typeset h2, .md-typeset h3 { color: var(--chalk); }
+.md-typeset pre > code {
+  border: 1px solid var(--seam);
+  border-radius: .45rem;
+}
+.bn-knit {
+  height: 3px;
+  background: linear-gradient(90deg, #f96514, #ffc075 22%, #164453 65%, var(--night));
+}
+.md-typeset .masthead { margin: 0; }
+.masthead img { display: block; width: 100%; height: auto; border-radius: .65rem; }
+.md-typeset .routes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem;
+}
+.md-typeset .routes .md-button {
+  border-color: #6a8695;
+  color: var(--chalk);
+  text-decoration: none;
+}
+.md-typeset .routes .md-button:hover {
+  border-color: var(--yarn-light);
+  color: var(--yarn-light);
+}
+.md-typeset .routes .md-button--primary {
+  border-color: var(--yarn);
+  color: #031422;
+}
+.md-typeset .routes .md-button--primary:hover {
+  background: var(--yarn-light);
+  color: #031422;
+}
+@media (max-width: 38rem) {
+  .md-main__inner:has(.masthead) { margin-top: 0; }
+  .md-content__inner:has(.masthead)::before { display: none; }
+  .md-typeset .masthead { margin-inline: -.8rem; }
+  .masthead img { border-radius: 0; }
+  .md-typeset .routes .md-button { padding: .5rem .85rem; }
+}

@@ -8,6 +8,10 @@ no GitHub remote exists.
 
 Tick a task with `[x]`, then append ` — <PR link> — <one-line note>`. Blocked tasks get a `BLOCKED: <exact question>` line underneath.
 
+## Documentation artwork
+
+- [x] **ART-1** [PR #54](https://github.com/JustBeanie/tonewatch/pull/54) — Added the alpine radio tower banner, diagram palette, and docs theme. Local checks passed.
+
 ## M0: Bootstrap
 - [x] **M0.1** Create the local repo layout, `LICENSE`, `README` skeleton, `.editorconfig`, `.gitattributes` (LF everywhere, `*.wav binary`) and `.gitignore`. — local — Setup, check, and pre-commit verification passed.
 - [x] **M0.2** Create `backend/pyproject.toml` (uv, ruff, mypy, pytest config as above). Add `src/tonewatch/__main__.py` with `--version`. — local — Backend build, mypy, tests, and coverage passed.

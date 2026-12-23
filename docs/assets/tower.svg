@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>ToneWatch radio tower</title>
+  <circle cx="32" cy="32" r="31" fill="#ff861e"/>
+  <g fill="none" stroke-linecap="round" stroke-width="3.7">
+    <path stroke="#071924" d="M20 54h24M23 54l9-32 9 32M26 43l10-6M38 43l-10-6"/>
+    <path stroke="#fff3d9" d="M21 15a14 14 0 0 0 0 17m22-17a14 14 0 0 1 0 17M15 10a22 22 0 0 0 0 27m34-27a22 22 0 0 1 0 27"/>
+  </g>
+  <circle cx="32" cy="23" r="5" fill="#071924"/>
+</svg>

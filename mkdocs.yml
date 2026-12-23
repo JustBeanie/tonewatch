@@ -8,12 +8,14 @@ strict: true
 site_dir: site
 theme:
   name: beanie
-  logo: assets/logo.svg
-  favicon: assets/logo.svg
+  logo: assets/tower.svg
+  favicon: assets/tower.svg
+extra_css:
+  - assets/alpine.css
 plugins:
   - material/search
   - beanie:
-      yarn: sky
+      yarn: ember
       # A two-tone page as a waveform: tone A, then a louder tone B.
       chart: |
         ...............o.o.o....
