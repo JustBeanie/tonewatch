@@ -2,7 +2,8 @@
 
 The MQTT path works with a Docker or Raspberry Pi deployment. Configure an
 MQTT alert target with `ha_discovery: true`; the default MQTT broker is
-`localhost` and the default topic prefix is `tonewatch`. In add-on mode,
+`localhost` and the default topic prefix is `tonewatch`. In the
+[Home Assistant app](../install/home-assistant-addon.md),
 `mqtt_mode: supervisor` uses Supervisor-provided broker credentials.
 
 ## MQTT discovery
@@ -77,6 +78,6 @@ that play or send the recording. Install it from HACS as a custom repository.
 Without the integration, use the authenticated recording URL in a notification
 or a Home Assistant action that can fetch a URL, for example by passing the URL from
 the MQTT call payload to the action's media content field. The exact action
-depends on the media player and its network access to ToneWatch. The add-on's
-future `/media/tonewatch/` mapping will also make recordings available in
-Home Assistant's Media browser once the add-on is published.
+depends on the media player and its network access to ToneWatch. The Home
+Assistant app also saves recordings in `/media/tonewatch/`, so you can play them
+from Home Assistant's Media browser.
