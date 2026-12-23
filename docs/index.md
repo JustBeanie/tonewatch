@@ -1,4 +1,20 @@
-# ToneWatch
+---
+hide:
+  - navigation
+  - toc
+hero:
+  title: Get an alert when your pager tones drop
+  text: >-
+    ToneWatch listens to radio audio, spots the tones you choose, records the
+    call that follows, and tells you about it.
+  image: assets/logo.svg
+  alt: The ToneWatch waveform logo
+  actions:
+    - label: Install with Docker
+      url: install/docker/
+    - label: Find your tones
+      url: guide/finding-frequencies/
+---
 
 ToneWatch listens to radio audio, detects configured tone sequences, records the
 dispatch that follows, and sends notifications through MQTT, webhooks, or an

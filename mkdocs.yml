@@ -1,6 +1,31 @@
 site_name: ToneWatch
+site_description: Turns radio page tones into recordings and alerts
+site_url: https://justbeanie.github.io/tonewatch/
+repo_url: https://github.com/JustBeanie/tonewatch
+repo_name: JustBeanie/tonewatch
+edit_uri: edit/main/docs/
 strict: true
 site_dir: site
+theme:
+  name: beanie
+  logo: assets/logo.svg
+  favicon: assets/logo.svg
+plugins:
+  - material/search
+  - beanie:
+      yarn: sky
+      # A two-tone page as a waveform: tone A, then a louder tone B.
+      chart: |
+        ...............o.o.o....
+        ...............o.o.o....
+        ...#.#.#.....o.o.o.o.o..
+        .#.#.#.#.#...o.o.o.o.o..
+        .#.#.#.#.#...o.o.o.o.o..
+        .#.#.#.#.#...o.o.o.o.o..
+        ...#.#.#.....o.o.o.o.o..
+        ...............o.o.o....
+        ...............o.o.o....
+        ########################
 exclude_docs: |
   pm/**
   security/**
