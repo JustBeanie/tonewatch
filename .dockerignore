@@ -6,6 +6,6 @@ web/node_modules
 data
 coverage*
 htmlcov
-docs/pm/runs
+docs/pm
 web/test-results
 web/playwright-report
