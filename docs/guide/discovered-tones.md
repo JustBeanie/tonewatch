@@ -1,25 +1,42 @@
 # Discovered tones
 
-ToneWatch can collect unmatched tonal sequences so you can decide whether a
-new tone set is needed. Discovery is enabled by default. A source can opt out,
-and the global discovery settings control the minimum and maximum segment
-length, the allowed gap, and the clustering tolerance.
+ToneWatch keeps a list of tone patterns it heard that don't match any of your tone
+sets. It's the easiest way to add a department when you don't know its tones. This is
+on by default.
 
-The **Discovered tones** page shows each candidate's frequencies, durations,
-number of observations, last-seen time, and source. If an evidence clip was
-recorded, it provides an audio player.
+## Turn a discovery into a tone set
 
-For a new candidate, choose **Create tone set** to open a prefilled form and
-review the values before saving. Choose **Dismiss** to hide a candidate from
-the new-candidate workflow. The candidate's status can be filtered as `new`,
-`dismissed`, or `promoted`.
+1. Open **Discovered tones**. Each entry shows the frequencies, lengths, source, how
+   often it was heard and when it was last heard.
+2. Play the clip, if there is one, to find out who was paged.
+3. Select **Create tone set**, check the values, name it and save.
+4. [Link it to an alert target](../start.md#5-add-an-alert).
 
-The command-line equivalent is:
+Not every entry is a page. Radio equipment and station IDs make tones too. Select
+**Dismiss** to hide one you don't want. You can filter the list by `new`, `dismissed`
+or `promoted`; promoted entries became tone sets.
 
-```sh
-tonewatch analyze file.wav --config config.yaml --discover
-```
+!!! tip
+    An entry heard several times with nearly the same frequencies is more likely to be
+    a real page than one heard once.
 
-Discovery reports sequences that did not match an existing tone set. Review
-the recording and local radio procedures before promoting one into an alerting
-configuration.
+## Settings
+
+These are in the `discovery` section of the configuration. You can also turn discovery
+off for one source with `discovery_enabled: false`.
+
+| Setting | Default | Meaning |
+| --- | ---: | --- |
+| `enabled` | `true` | Collect unmatched tones. |
+| `clip` | `true` | Save a short audio clip with each one. |
+| `min_segment_s` | `0.3` | Shortest tone to collect, in seconds. |
+| `max_segment_s` | `3.0` | Longest tone to collect, in seconds. |
+| `max_gap_s` | `0.5` | Longest silence allowed between tones in one pattern. |
+| `tol_pct` | `1.5` | How close two patterns must be to count as the same, in percent. |
+
+**A page is skipped if any of its tones is longer than `max_segment_s`.** Tone B often
+lasts about three seconds, right at the limit, so `6` is a safer value. The most you can set
+is `10`. [Edit the configuration](admin.md#edit-the-configuration-file) to change it.
+
+To look for unmatched tones in a WAV file, see
+[Use a recording](finding-frequencies.md#use-a-recording).

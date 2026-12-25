@@ -1,32 +1,69 @@
 # Find tone frequencies
 
-Use the live spectrum to measure a tone from a connected source, then save the
-captured value in a tone set.
+ToneWatch needs to know which tones your department uses. Most two-tone pages play
+tone A for about a second, then tone B for about three.
 
-## Live spectrum and capture
+## Let ToneWatch find them
 
-1. Add and enable a source in **Sources**.
-2. Open **Spectrum** and choose that source.
-3. Wait for the dominant frequency, purity, and level to settle while the tone
-   is present. The spectrum covers 250 to 3000 Hz.
-4. Select **Capture tone**. ToneWatch opens a new tone-set form with the
-   current dominant frequency prefilled.
-5. Set the duration and tolerance, add the next tone if the page uses a
-   sequence, and save the tone set.
+This is the easiest way, and it captures the whole page.
 
-The spectrum can be paused while you read a value. A captured value is a
-starting point: measure several examples and choose a tolerance that covers
-normal frequency drift without covering nearby tones.
+!!! warning "Long second tones need a setting first"
+    Discovery skips a page if any of its tones lasts longer than 3 seconds, and tone B
+    often does. [Set `discovery.max_segment_s` to `6`](admin.md#edit-the-configuration-file)
+    before you wait for a page.
 
-## Offline discovery
+1. Add your channel under **Sources** and leave ToneWatch running.
+2. After a page goes out, open **Discovered tones**. The entry lists each tone's
+   frequency and length, usually with a clip you can play.
+3. Listen to the clip, then select **Create tone set**. The tones are already filled
+   in.
+4. Name it after the department and select **Save**.
+5. [Link it to an alert target](../start.md#5-add-an-alert).
 
-For a WAV file, run the analyzer with the discovery flag:
+## Read a tone from the live spectrum
+
+1. Open **Spectrum** and choose your source.
+2. While a tone plays, select **Pause** and read **Dominant frequency**. A purity
+   close to 1 means a clean tone.
+3. For a page with a single long tone, select **Capture tone** to open a new tone set
+   with that frequency filled in.
+
+The spectrum covers 250 to 3000 Hz. One reading is only a starting point, so compare a
+few pages before you rely on it.
+
+## Enter tones you already know
+
+Your department or a scanner database may list the frequencies. For a single long tone,
+open **Tone sets**, select **New tone set** and fill in the form.
+
+!!! note "Two-tone pages in 0.7.0"
+    In version 0.7.0 the **New tone set** form has room for one tone only. Use
+    **Discovered tones**, a [`tones.cfg` import](importing-tones-cfg.md) or the command
+    below for a page with two.
+
+On a Docker install, run this in the folder with your `compose.yml`, using your own
+name and frequencies:
+
+```sh
+TOKEN=$(docker compose exec -T tonewatch cat /data/api_token)
+curl -X POST http://localhost:8099/api/tonesets \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"id": "station-7", "name": "Station 7", "sequence": [
+        {"freq_hz": 645.7, "min_s": 0.8},
+        {"freq_hz": 716.1, "min_s": 2.5}]}'
+```
+
+`min_s` is the shortest length that counts. Set it a little below the real length, so
+a clipped tone still matches.
+
+## Use a recording
+
+If you have a WAV file of a page, open **Analyze** and upload it to see the tones it
+contains. The command line can also list the ones that match nothing:
 
 ```sh
 tonewatch analyze file.wav --config config.yaml --discover
 ```
 
-The output includes a `Discovered tones` section after detections. It lists the
-frequencies, durations, and time range of unmatched tone sequences. The same
-unmatched candidates appear in the [Discovered tones page](discovered-tones.md)
-when discovery is enabled for a live source.
+[Troubleshooting](troubleshooting.md#check-a-recording) shows how to run this with
+Docker.

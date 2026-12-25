@@ -1,36 +1,43 @@
 # Raspberry Pi
 
-ToneWatch's Docker image supports arm64. Use a 64-bit Raspberry Pi operating
-system with Docker and Docker Compose installed.
+ToneWatch runs on a Raspberry Pi through Docker.
 
-## Sound card
+## Before you start
 
-The sound card example passes the host audio devices through and grants the
-container the `audio` group:
+- **Use a 64-bit system.** Run `uname -m`; it should print `aarch64`. If it prints
+  `armv7l`, install the 64-bit version of Raspberry Pi OS first.
+- **Install Docker** with the
+  [official steps for Debian](https://docs.docker.com/engine/install/debian/).
+  They include Docker Compose.
+- **Have an audio input.** A Pi has no microphone or line input of its own, so a
+  scanner needs a USB sound card. An RTL-SDR dongle or a network stream also works.
 
-```sh
-docker compose -f docker/compose.soundcard.yml up -d
-```
+## Install
 
-The compose file maps `/dev/snd:/dev/snd`. If the host has more than one input,
-choose the device and `left`, `right`, or `mix` channel in the Sources page.
+Follow the [Docker guide](docker.md) on the Pi. It has a compose file for each kind
+of audio source.
 
-## RTL-SDR
+## Connect a scanner
 
-Before starting the RTL-SDR example, prevent the kernel DVB driver from
-claiming the dongle. Blacklist `dvb_usb_rtl28xxu` on the host, then reboot or
-unload the driver according to your distribution's normal procedure.
+1. Run a cable from the scanner's headphone or line output to the USB sound card's
+   input.
+2. Check that the Pi sees the card:
 
-```sh
-docker compose -f docker/compose.rtlsdr.yml up -d
-```
+    ```sh
+    arecord -l
+    ```
 
-The compose file passes `/dev/bus/usb:/dev/bus/usb` through. Configure the
-source's `freq_hz`, optional `gain`, `ppm`, and `squelch` values in the UI.
+3. [Add it as a source](docker.md#add-a-sound-card-or-rtl-sdr).
+4. Open **Spectrum** and turn up the scanner until the level moves clearly without
+   staying near 0 dBFS, which means the audio is distorting.
 
-## Access
+## Use an RTL-SDR
 
-The example binds port `8099` as `8099:8099`. Keep the host firewall and any
-reverse proxy restricted to the networks that need access. The default bind
-host inside ToneWatch is `127.0.0.1`; the compose examples are intended for
-local access unless you deliberately change the deployment.
+[Free the dongle](docker.md#free-the-rtl-sdr-dongle) from the TV tuner driver, then
+[add it as a source](docker.md#add-a-sound-card-or-rtl-sdr).
+
+## Open it from another device
+
+Find the Pi's address with `hostname -I`, then open `http://<address>:8099` on any
+device on your network. [Who can reach it](docker.md#who-can-reach-it) explains how
+to limit that.

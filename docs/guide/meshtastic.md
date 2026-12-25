@@ -1,8 +1,18 @@
 # Meshtastic
 
 ToneWatch can send a short page summary through a Meshtastic gateway using the
-gateway's MQTT JSON downlink. It publishes to `<root>/2/json/mqtt/` with QoS 1
-and no retained message.
+gateway's MQTT JSON downlink. You need a gateway node with Wi-Fi or Ethernet and
+an MQTT broker that both the node and ToneWatch can reach.
+
+1. Set up the [gateway node](#gateway-settings).
+2. In ToneWatch, open **Alerts**, set the type to **meshtastic**, and enter the
+   broker and the gateway's node ID.
+3. Choose a channel. Use a private one unless you want everyone nearby to read
+   your pages.
+4. Save the target, select **Send test**, and look for the message on another node.
+5. Tick the target in [Alert routing](alert-routing.md#the-routing-matrix).
+
+ToneWatch publishes to `<root>/2/json/mqtt/` with QoS 1 and no retained message.
 
 ## Gateway settings
 
@@ -18,7 +28,7 @@ Channel 0 is the default/public channel and is readable by anyone nearby who
 has the channel key. ToneWatch requires `acknowledge_public_channel: true` before
 it will use channel 0. Use a private channel index when the message content
 needs confidentiality. Licensed amateur-radio operation forbids encryption and
-restricts content; follow the rules for your licence, region, and band.
+restricts content; follow the rules for your license, region, and band.
 
 ## Example
 

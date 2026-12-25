@@ -1,5 +1,82 @@
 # Administration
 
+Most of these jobs have a page in ToneWatch's menu, so you rarely need the API.
+
+| To | Open |
+| --- | --- |
+| See if sources, storage and alerts are healthy | **Admin · System health** |
+| Change the password, or replace the API token | **Admin · Credentials** |
+| Back up | **Admin · Backup** |
+| Undo a settings change | **Admin · Config history** |
+| Find out why an alert failed, and resend it | **Admin · Deliveries** |
+| Test everything with a fake page | **Admin · Drill** |
+| Try new settings on old audio | **Admin · Replay** |
+| Get told when ToneWatch itself has a problem | **Admin · Alerts** |
+| Read logs or make a support bundle | **Admin · Logs & support** |
+
+The first two sections below cover common jobs. The rest is reference for the API.
+
+## Edit the configuration file
+
+Some settings have no form. You can change them without touching the server:
+
+1. Open **Admin · Config history** and select **Download masked config**.
+2. Open the file in a text editor and make your change. Leave any `[REDACTED]` values as
+   they are; ToneWatch keeps the stored secret.
+3. Paste the whole file under **Import** and select **Preview**.
+4. Check that only your change is listed, then select **Apply**.
+
+For example, this lets discovery collect longer tones:
+
+```yaml
+discovery:
+  max_segment_s: 6
+```
+
+Paste the complete file, not only the part you changed. Anything you leave out goes back to
+its default. If something goes wrong, pick an earlier version on the same page and roll back.
+
+## Backup and restore
+
+To make a backup, open **Admin · Backup**, choose whether to include recordings, and download
+the archive. It contains passwords and other secrets, so store it like a password.
+
+You can also back up from the command line. On Docker, this leaves `tonewatch-backup.tar.gz`
+in the current folder:
+
+```sh
+docker compose exec tonewatch tonewatch backup create --out /data/backup.tar.gz
+docker compose cp tonewatch:/data/backup.tar.gz ./tonewatch-backup.tar.gz
+docker compose exec tonewatch rm /data/backup.tar.gz
+```
+
+To restore, copy the archive in, stop ToneWatch, and check the archive with `--dry-run` before the
+real restore:
+
+```sh
+docker compose exec -T tonewatch sh -c 'cat > /data/restore.tar.gz' < tonewatch-backup.tar.gz
+docker compose stop
+docker compose run --rm tonewatch backup restore /data/restore.tar.gz --dry-run
+docker compose run --rm tonewatch backup restore /data/restore.tar.gz
+docker compose up -d
+docker compose exec tonewatch rm /data/restore.tar.gz
+```
+
+By default the API token and password aren't in the archive. After a restore on a new machine,
+set a password again and give the new token to Home Assistant.
+
+### Backup details
+
+ToneWatch writes one gzip-compressed tar archive. This format is used because it is available in the Python standard library, preserves a simple POSIX member layout, and can be checked for symlinks, hard links, devices, traversal, checksums, and uncompressed-size limits before extraction.
+
+`POST /api/admin/backup` creates a streaming archive with `include_recordings` and `include_credentials` options. The archive contains `config.yaml` (including configured target secrets) and an online SQLite backup of `tonewatch.db`; recordings are optional and are included only after safe-path validation. By default the authentication files (`api_token`, `api_token_grace`, `ui_password`, and `live_stream_secret`) and `config-history/` are excluded. `--include-credentials` explicitly includes them, and is refused through Home Assistant ingress. After a default restore the API token is regenerated on startup and the UI password must be set again.
+
+Archives contain secrets; store them like a password. The database and `config.yaml` may contain sensitive operational data even when credential files are excluded. The CLI commands are `tonewatch backup create --out FILE [--include-recordings] [--include-credentials]` and `tonewatch backup restore FILE [--dry-run]`. Restore refuses when the exclusive `data/tonewatch.pid.lock` is held, or when the configured loopback port accepts a connection. It verifies the manifest, checksums, member types, paths, size cap, and Alembic compatibility before writing. It stages under the data directory, moves only archive-owned originals to `pre-restore-<timestamp>/`, and retains that copy for rollback. `--dry-run` only prints the manifest summary and compatibility verdict.
+
+The server holds an exclusive OS lock at `data/tonewatch.pid.lock` for its lifetime and writes its PID there. Restore tries that lock nonblockingly (a stale file without a holder is allowed), then probes the configured loopback/listen addresses as a secondary check. The Home Assistant add-on already has Supervisor backups; this archive feature is primarily for Docker and Windows users, though it also works in the add-on.
+
+Restore replaces only paths owned by the archive: `config.yaml`, the SQLite database and any `-wal`/`-shm` siblings, explicitly included credential files and, when requested, the configured recordings root. Existing recordings, configuration history, older `pre-restore-*` snapshots, and unrelated data remain in place when the archive does not own them. Failed swaps and failed older-schema upgrades restore the owned paths from the new `pre-restore-*` snapshot.
+
 ## Credential management
 
 Credential changes are owner operations under `/api/admin/credentials/`. Bearer-token and cookie-session callers may use them; cookie sessions must send both CSRF cookies/header values. HA add-on ingress is accepted for ordinary admin writes, but is deliberately rejected for credential changes because ingress alone is not CSRF protection.
@@ -51,8 +128,8 @@ audited. Orphan previews use relative paths below the recordings root and never 
 Orphan cleanup ignores dot-prefixed and `.tmp` files and files or rows newer than the configured
 orphan safety age (default: 3600 seconds), so recordings still being finalized are protected.
 
-Prometheus is disabled by default. Set `TONEWATCH_METRICS__ENABLED=true` (or `metrics.enabled`
-in the settings source) to enable `GET /metrics`. The endpoint accepts only the API bearer token;
+Prometheus is disabled by default. Set the environment variable `TONEWATCH_METRICS` to
+`{"enabled": true}` to enable `GET /metrics`. The endpoint accepts only the API bearer token;
 cookie sessions and Supervisor ingress are rejected. Labels are limited to configured IDs and
 contain no addresses, URLs, or secrets.
 
@@ -78,8 +155,6 @@ Stored call recordings are tone-trimmed voice clips. Replaying them checks that
 the draft doesn't start triggering on voice traffic. Use uploaded WAVs to test
 tone detection. A replay processes at most 600 audio seconds per request.
 
-## Admin alerts
-
 ## End-to-end drills
 
 `POST /api/admin/drill` injects a synthetic configured tone sequence into a
@@ -92,19 +167,9 @@ one active drill per source and one start per minute globally. Drill calls and
 recordings are retained for 24 hours by default; set `drill.retention_hours`
 or `keep: true` when a longer-lived evidence clip is needed.
 
+## Admin alerts
+
 Operational alerts are disabled by default. Enable `admin_alerts` and select existing alert-target IDs in `targets` to receive these notifications. The defaults are: feed unhealthy for 5 minutes, disk used at 90%, disk forecast under 7 days, 5 consecutive target failures, stuck squelch enabled, and realtime DSP below 1.5x for 300 seconds. `min_interval_s` defaults to 300 seconds per condition and `max_per_hour` defaults to 6 across all conditions.
-
-## Backup and restore
-
-ToneWatch writes one gzip-compressed tar archive. This format is used because it is available in the Python standard library, preserves a simple POSIX member layout, and can be checked for symlinks, hard links, devices, traversal, checksums, and uncompressed-size limits before extraction.
-
-`POST /api/admin/backup` creates a streaming archive with `include_recordings` and `include_credentials` options. The archive contains `config.yaml` (including configured target secrets) and an online SQLite backup of `tonewatch.db`; recordings are optional and are included only after safe-path validation. By default the authentication files (`api_token`, `api_token_grace`, `ui_password`, and `live_stream_secret`) and `config-history/` are excluded. `--include-credentials` explicitly includes them, and is refused through Home Assistant ingress. After a default restore the API token is regenerated on startup and the UI password must be set again.
-
-Archives contain secrets; store them like a password. The database and `config.yaml` may contain sensitive operational data even when credential files are excluded. The CLI commands are `tonewatch backup create --out FILE [--include-recordings] [--include-credentials]` and `tonewatch backup restore FILE [--dry-run]`. Restore refuses when the exclusive `data/tonewatch.pid.lock` is held, or when the configured loopback port accepts a connection. It verifies the manifest, checksums, member types, paths, size cap, and Alembic compatibility before writing. It stages under the data directory, moves only archive-owned originals to `pre-restore-<timestamp>/`, and retains that copy for rollback. `--dry-run` only prints the manifest summary and compatibility verdict.
-
-The server holds an exclusive OS lock at `data/tonewatch.pid.lock` for its lifetime and writes its PID there. Restore tries that lock nonblockingly (a stale file without a holder is allowed), then probes the configured loopback/listen addresses as a secondary check. The Home Assistant add-on already has Supervisor backups; this archive feature is primarily for Docker and Windows users, though it also works in the add-on.
-
-Restore replaces only paths owned by the archive: `config.yaml`, the SQLite database and any `-wal`/`-shm` siblings, explicitly included credential files and, when requested, the configured recordings root. Existing recordings, configuration history, older `pre-restore-*` snapshots, and unrelated data remain in place when the archive does not own them. Failed swaps and failed older-schema upgrades restore the owned paths from the new `pre-restore-*` snapshot.
 
 Conditions are edge-triggered: a firing notification is sent once after its threshold or hysteresis duration is met, and a single `resolved` notification follows when the condition clears. Reminders while a condition remains latched obey both rate limits; dropped reminders are counted and logged. Feed and DSP conditions have hysteresis, while disk, target, and squelch recovery is immediate.
 
@@ -115,6 +180,7 @@ Every operational payload contains `kind: "admin"`, its condition key, state, se
 Authenticated `GET /api/admin/alert-attempts` supports `call_id`, `target_id`, `phase`, `ok`, `since`, and `until` filters. Results use a stable `created_at DESC, id DESC` cursor and a maximum page size of 200.
 
 `POST /api/admin/alert-attempts/{id}/retry` requires the normal write authentication and CSRF token. Only a failed attempt for an existing call and currently configured target can be retried. It performs one sender call using a rebuilt payload marked `retry: true`, bounded by the target timeout, and records exactly one retry row plus an audit event. A succeeded attempt, missing call, or removed target returns `409`; an unknown attempt returns `404`; an already-running retry returns `429`. Meshtastic rate-limit drops are recorded as `rate_limited`.
+
 ## Support bundle and log viewer
 
 Administrators can inspect recent redacted structured logs at the
