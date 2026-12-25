@@ -5,9 +5,11 @@ from __future__ import annotations
 import asyncio
 import logging
 import secrets
+import traceback
 from collections import defaultdict
 from collections.abc import Awaitable, Callable
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 from uuid import UUID
 
@@ -51,6 +53,33 @@ from tonewatch.storage.models import AlertAttempt, Call, CallToneSet
 Sleep = Callable[[float], Awaitable[None]]
 Jitter = Callable[[float], float]
 LOGGER = logging.getLogger("tonewatch.alerts")
+
+
+def _log_failure(operation: str, error: BaseException) -> None:
+    """Log a failure that must not stop other alerts.
+
+    The message is left out: a database error quotes its parameters, which can hold incident data.
+    """
+    frames = [
+        frame
+        for frame in traceback.extract_tb(error.__traceback__)
+        if "tonewatch" in Path(frame.filename).parts
+    ]
+    LOGGER.error(
+        "alert operation failed",
+        extra={
+            "operation": operation,
+            "error_type": type(error).__name__,
+            "location": f"{Path(frames[-1].filename).name}:{frames[-1].lineno}" if frames else None,
+        },
+    )
+
+
+async def _gather_logged(operation: str, *work: Awaitable[Any]) -> None:
+    """Run work together; one failure is logged and doesn't stop the rest."""
+    for result in await asyncio.gather(*work, return_exceptions=True):
+        if isinstance(result, Exception):
+            _log_failure(operation, result)
 
 
 class AlertDispatcher:
@@ -201,12 +230,12 @@ class AlertDispatcher:
                 await self._health(event)
                 continue
             if isinstance(event, SquelchChanged):
-                await asyncio.gather(
+                await _gather_logged(
+                    "publish_activity",
                     *(
                         publisher.publish_activity(event.source_id, event.open)
                         for publisher in self._mqtt.values()
                     ),
-                    return_exceptions=True,
                 )
                 continue
             if isinstance(event, ToneDiscovered):
@@ -247,6 +276,8 @@ class AlertDispatcher:
 
             def finished(done: asyncio.Task[None], call_id: UUID = event.call_id) -> None:
                 self._deliveries.discard(done)
+                if not done.cancelled() and (error := done.exception()) is not None:
+                    _log_failure("handle_event", error)
                 if self._event_chains.get(call_id) is done:
                     self._event_chains.pop(call_id, None)
 
@@ -277,13 +308,13 @@ class AlertDispatcher:
         }
         if not public_base:
             payload["recording_path_relative"] = True
-        await asyncio.gather(
+        await _gather_logged(
+            "dispatch_discovered",
             *(
                 self._dispatch_discovered(target, payload)
                 for target in self.config.alert_targets
                 if target.enabled and "tone_discovered" in getattr(target, "events", ())
             ),
-            return_exceptions=True,
         )
 
     async def _handle_archived(self, event: CallArchived) -> None:
@@ -299,9 +330,9 @@ class AlertDispatcher:
             "retention": event.retention,
             "archived_at": event.archived_at.isoformat(),
         }
-        await asyncio.gather(
+        await _gather_logged(
+            "publish_archived",
             *(publisher.publish_archived(payload) for publisher in self._mqtt.values()),
-            return_exceptions=True,
         )
 
     async def _dispatch_discovered(self, target: AlertTarget, payload: dict[str, object]) -> None:
@@ -314,9 +345,9 @@ class AlertDispatcher:
         self, payload: dict[str, object], target_ids: set[str] | list[str]
     ) -> None:
         """Send an admin alert through target senders without page dedupe or call rows."""
-        await asyncio.gather(
+        await _gather_logged(
+            "dispatch_admin",
             *(self._dispatch_admin_one(target_id, payload) for target_id in set(target_ids)),
-            return_exceptions=True,
         )
 
     async def _dispatch_admin_one(self, target_id: str, payload: dict[str, object]) -> None:
@@ -355,12 +386,12 @@ class AlertDispatcher:
         return WebhookResult(False, error="unsupported target")
 
     async def _health(self, event: FeedHealthChanged) -> None:
-        await asyncio.gather(
+        await _gather_logged(
+            "publish_health",
             *(
                 publisher.publish_health(event.source_id, event.healthy)
                 for publisher in self._mqtt.values()
             ),
-            return_exceptions=True,
         )
 
     async def handle(  # noqa: PLR0915 -- one event transition builds and delivers one ordered payload.
@@ -545,9 +576,11 @@ class AlertDispatcher:
                     self._coalescing[key] = task
 
                     def finished_coalescing(
-                        _done: asyncio.Task[None], key: tuple[UUID, str] = key
+                        done: asyncio.Task[None], key: tuple[UUID, str] = key
                     ) -> None:
                         self._coalescing.pop(key, None)
+                        if not done.cancelled() and (error := done.exception()) is not None:
+                            _log_failure("dispatch_coalesced", error)
 
                     task.add_done_callback(finished_coalescing)
                 elif key in self._mesh_sent:
@@ -560,7 +593,7 @@ class AlertDispatcher:
                         target_id, phase, call_id, target_payload, local_audio_path=local_audio_path
                     )
                 )
-        await asyncio.gather(*immediate, return_exceptions=True)
+        await _gather_logged("dispatch", *immediate)
 
     async def _coalesce_and_dispatch(
         self, call_id: UUID, target_id: str, *, downgraded: bool = False

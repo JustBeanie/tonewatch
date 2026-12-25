@@ -220,7 +220,7 @@ It does not declare `hassio_api`, `homeassistant_api`, `privileged`,
 through ingress and the Supervisor's internal network.
 
 The backend calls only `http://supervisor/services/mqtt` and
-`http://supervisor/discovery` (`backend/src/tonewatch/alerts/mqtt.py:64`,
+`http://supervisor/discovery` (`backend/src/tonewatch/alerts/mqtt.py:65`,
 `backend/src/tonewatch/integrations/supervisor.py:59`). Both are granted by
 `services` and `discovery`, so no Supervisor API role is needed. TM-025's
 concern about `hassio_api` therefore does not apply.
