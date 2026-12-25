@@ -3,6 +3,17 @@
 ToneWatch can preview and apply a legacy `tones.cfg` file. The importer only
 changes tone sets; it does not create sources or alert targets.
 
+The easiest way is in the web page: see [Web preview and apply](#web-preview-and-apply).
+Afterward, [link the new tone sets to an alert target](../start.md#5-add-an-alert).
+
+## Web preview and apply
+
+Open **Tone sets**, choose **Import legacy tones.cfg**, and select the file.
+The preview lists imported and skipped sections, proposed frequencies,
+durations, tolerances, and notes. Choose **Merge** or **Replace** after
+reviewing the preview. Replace asks for confirmation because it removes the
+current tone sets from the saved configuration.
+
 ## Command line
 
 Preview the proposed tone sets without changing the saved configuration:
@@ -27,14 +38,6 @@ Use `--mode replace` to replace all current tone sets with the valid imported
 sections. The importer accepts files up to 256 KiB and 500 sections. Invalid
 sections are shown as skipped in the preview; no commands from the file are
 executed.
-
-## Web preview and apply
-
-Open **Tone sets**, choose **Import legacy tones.cfg**, and select the file.
-The preview lists imported and skipped sections, proposed frequencies,
-durations, tolerances, and notes. Choose **Merge** or **Replace** after
-reviewing the preview. Replace asks for confirmation because it removes the
-current tone sets from the saved configuration.
 
 ## What is imported
 

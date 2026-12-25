@@ -1,37 +1,38 @@
 ---
+template: home.html
+title: ToneWatch
 hide:
   - navigation
   - toc
 ---
 
-<!-- markdownlint-disable MD013 MD033 -- the banner and buttons need HTML -->
-<h1 class="masthead"><img src="assets/tonewatch.webp" alt="ToneWatch — Two-tone radio paging" width="1942" height="809"></h1>
+![How ToneWatch works. Listen to a sound card, RTL-SDR, network stream or WAV file. Detect the tones you configure. Record the dispatch that follows. Send an alert.](assets/how-it-works.svg)
 
-ToneWatch listens for two-tone and long-tone pages, records the dispatch that
-follows, and sends you an alert. Connect a sound card, network stream, or
-RTL-SDR receiver, or try a WAV file.
+New here? [Get started](start.md) walks you from an empty machine to a test alert.
+If a term is unfamiliar, check the [glossary](glossary.md).
 
-<p class="routes" markdown="1">
+!!! warning "Keep your primary pager"
+    ToneWatch is a supplemental notification tool, not a certified primary
+    alerting system. Recording or rebroadcasting radio traffic may be regulated
+    where you live. You are responsible for following the rules that apply to you.
 
-[Install with Docker](install/docker.md){ .md-button .md-button--primary }
-[Find your tones](guide/finding-frequencies.md){ .md-button }
+## Choose your install
 
-</p>
+| You have | Use | Good to know |
+| --- | --- | --- |
+| A Linux server or NAS with Docker | [Docker](install/docker.md) | The best-tested way to run ToneWatch. |
+| A Raspberry Pi | [Raspberry Pi](install/raspberry-pi.md) | Needs a 64-bit system. |
+| Home Assistant OS | [Home Assistant app](install/home-assistant-addon.md) | Installs from the app store, with no sign-in to set up. |
+| A Windows PC | [Windows](windows.md) | Runs as a Windows service, without Docker. |
 
-ToneWatch is a supplemental notification tool, not a certified primary alerting
-system. Recording or rebroadcasting radio traffic may be regulated where you
-live; you are responsible for complying with the rules that apply to you.
+## Find what you need
 
-## More ways to install
-
-- [Set up a Raspberry Pi](install/raspberry-pi.md).
-- [Install the native Windows build](windows.md).
-- [Install the Home Assistant app](install/home-assistant-addon.md).
-
-## Configure your receiver
-
-- [Tune detection](guide/tuning.md) when pages are missed or false positives occur.
-- [Troubleshoot a recording](guide/troubleshooting.md) with the analyzer.
-- [Import a `tones.cfg` file](guide/importing-tones-cfg.md).
-- [Connect Home Assistant](guide/home-assistant.md) with MQTT discovery or the
-  [ToneWatch integration](https://github.com/JustBeanie/ha-tonewatch).
+| I want to | Read |
+| --- | --- |
+| Work out which tones my department uses | [Find tone frequencies](guide/finding-frequencies.md) |
+| Bring over an existing `tones.cfg` | [Import tones.cfg](guide/importing-tones-cfg.md) |
+| Get alerts on my phone, by email or in chat | [Phones, email and chat](guide/apprise.md) |
+| Run Home Assistant automations from a page | [Home Assistant](guide/home-assistant.md) |
+| Stop overnight alerts, or send them to someone else | [Quiet hours and routing](guide/alert-routing.md) |
+| Fix missed pages or false alarms | [Troubleshooting](guide/troubleshooting.md) |
+| Back up, restore or rotate the token | [Administration](guide/admin.md) |

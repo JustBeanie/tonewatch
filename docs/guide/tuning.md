@@ -1,11 +1,34 @@
 # Tune detection
 
-ToneWatch first marks a spectrum frame as tonal when its purity is at least
-`purity_min` and its level is at least `level_min_dbfs`. The analyzer defaults
-are `purity_min: 0.6` and `level_min_dbfs: -45`. A tonal frame's frequency is
-then grouped into a segment and matched against each tone set.
+The default settings suit most channels. Change them only when pages are missed or
+ToneWatch alerts too often.
 
-## Tone-set settings
+Change one thing at a time, then test it with the same recording of a real page.
+[Check a recording](troubleshooting.md#check-a-recording) shows how.
+
+## Pages are missed
+
+First make sure the source has audio and the tones are between 250 and 3000 Hz. Then:
+
+| What you see | Try |
+| --- | --- |
+| The measured frequency is slightly off | Raise `tol_pct`, or correct `freq_hz`. |
+| The start of a tone is cut off | Lower `min_s`. |
+| There's a pause between the tones | Raise `max_gap_s`. |
+| The audio is noisy or distorted | Improve the audio: lower the volume if it's near 0 dBFS, or use a better signal or cable. |
+| The channel is very quiet | Turn up the source. |
+
+## Too many alerts
+
+| What you see | Try |
+| --- | --- |
+| Voice or noise sets it off | Raise `min_s`. |
+| Another department's tones match | Lower `tol_pct`. |
+| A long steady tone matches | Set `max_s`. |
+| Unrelated tones are joined together | Lower `max_gap_s`. |
+| One page alerts twice | Raise `cooldown_s`. |
+
+## Tone set settings
 
 | Setting | Default | Effect |
 | --- | ---: | --- |
@@ -19,48 +42,41 @@ then grouped into a segment and matched against each tone set.
 ordered tones. `min_s` must be positive, and `max_s`, when supplied, must be at
 least `min_s`.
 
-## Symptoms and adjustments
-
-If a page is missed, first check that the source is receiving audio and that
-the tone is inside the 250–3000 Hz analysis band. Then consider lowering
-`purity_min` for noisy or distorted audio, lowering `level_min_dbfs` for a
-quiet feed, increasing `tol_pct` for frequency drift, or lowering `min_s` when
-the beginning of a tone is consistently clipped. Increase `max_gap_s` when
-the gap between tones is longer than the configured value.
-
-If you get false positives, raise `purity_min` or `level_min_dbfs`, reduce
-`tol_pct`, increase `min_s`, or reduce `max_gap_s`. Use `max_s` to reject a tone
-that stays present too long. Keep `cooldown_s` long enough that repeated
-matches from one page do not alert again immediately.
-
-Make one change at a time and validate it with a saved recording using the
-[analyzer workflow](troubleshooting.md).
+Two limits are built in and can't be changed: a tone needs a purity of at least 0.6 and a
+level of at least -45 dBFS. Audio that falls short has to be fixed at the source.
 
 ## Squelch
 
-Squelch controls the optional live-audio gate and recorder stop behavior; it never gates
-tone detection. Set `squelch.mode` to `auto` to estimate a long-window noise floor and
-spread from the running stream. Auto mode fails open while it calibrates, then uses the
-10th percentile as the floor, a bounded `auto_k * spread` margin, and hysteresis for its
-open and close thresholds. `auto_window_s`, `auto_min_samples_s`, `auto_k`,
-`min_margin_db`, and `max_margin_db` tune the estimator.
+Squelch decides when a channel counts as active. It affects the activity display, live
+audio and, if you choose, when a recording stops. **It never blocks tone detection**, so
+changing it can't fix a missed page.
 
-The source diagnostics expose `calibrating`, `stuck_open`, `chatter`, and
-`transitions_per_min`. A stuck carrier adds bounded 3 dB steps that decay after normal
-operation. Chatter temporarily increases the hang time. Both flags are transition-logged
-and visible in the REST and WebSocket status.
+Set the mode for each source under **Sources**:
 
-To measure a running source without opening another device, call
-`POST /api/sources/{id}/squelch/calibrate` with `{ "seconds": 5 }` through `{ "seconds": 120 }`.
-The response contains p10/p50/p90, a coarse histogram, and suggested `level` thresholds.
-Calibration does not write configuration; apply the suggestion with a normal source update.
+| Mode | How it works |
+| --- | --- |
+| `off` | No gate. This is the default. |
+| `level` | Opens and closes at fixed levels that you choose. |
+| `noise_floor` | Follows the quietest tenth of recent audio, plus `floor_margin_db`. |
+| `auto` | Learns the channel's noise and sets its own levels. Start here if you want squelch. |
 
-Software squelch marks a source as active when its level rises above the open
-threshold and keeps it active through the configured attack and hang times.
-The `level` mode uses fixed dBFS thresholds; `noise_floor` tracks the quietest
-roughly ten percent of levels in a rolling window and applies `floor_margin_db`.
-Hysteresis prevents chatter between the open and close thresholds.
+If the source reports **stuck open**, the channel never seems to go quiet. If it reports
+**chatter**, the gate is opening and closing too often. ToneWatch adjusts itself for both
+in `auto` mode.
 
-Squelch controls activity display and future live audio gating only. It does
-not affect detection: the matcher, discovery, ring buffer, and recorder always
-receive the raw audio, including while squelch is closed.
+??? info "How auto mode works, and calibrating over the API"
+    Set `squelch.mode` to `auto` to estimate a long-window noise floor and
+    spread from the running stream. Auto mode fails open while it calibrates, then uses the
+    10th percentile as the floor, a bounded `auto_k * spread` margin, and hysteresis for its
+    open and close thresholds. `auto_window_s`, `auto_min_samples_s`, `auto_k`,
+    `min_margin_db`, and `max_margin_db` tune the estimator.
+
+    The source diagnostics expose `calibrating`, `stuck_open`, `chatter`, and
+    `transitions_per_min`. A stuck carrier adds bounded 3 dB steps that decay after normal
+    operation. Chatter temporarily increases the hang time. Both flags are transition-logged
+    and visible in the REST and WebSocket status.
+
+    To measure a running source without opening another device, call
+    `POST /api/sources/{id}/squelch/calibrate` with `{ "seconds": 5 }` through `{ "seconds": 120 }`.
+    The response contains p10/p50/p90, a coarse histogram, and suggested `level` thresholds.
+    Calibration does not write configuration; apply the suggestion with a normal source update.

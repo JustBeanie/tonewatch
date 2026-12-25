@@ -45,24 +45,30 @@
 
 You need a computer with [Docker](https://docs.docker.com/get-docker/) and an audio source. These steps use a network audio stream because it needs no extra hardware.
 
-1. **Download a compose file and start ToneWatch:**
+1. **Download a compose file:**
 
    ```sh
-   curl -O https://raw.githubusercontent.com/JustBeanie/tonewatch/main/docker/compose.stream.yml
-   docker compose -f compose.stream.yml up -d
+   curl -o compose.yml https://raw.githubusercontent.com/JustBeanie/tonewatch/main/docker/compose.stream.yml
    ```
 
-2. **Get your sign-in token.** ToneWatch creates one on first start:
+2. **Choose a password.** Save this as `compose.override.yml` in the same folder, with your own password:
 
-   ```sh
-   docker compose -f compose.stream.yml exec tonewatch cat /data/api_token
+   ```yaml
+   services:
+     tonewatch:
+       environment:
+         TONEWATCH_UI_PASSWORD: "choose-a-long-password"
    ```
 
-3. **Open <http://localhost:8099>** (or your server's address), sign in with the token, and add your stream under **Sources**.
+   Then start ToneWatch with `docker compose up -d`.
+
+3. **Open <http://localhost:8099>** (or your server's address), sign in with your password, and add your stream under **Sources**.
 
 4. **Add a tone set** for each department you want to watch. If you don't know the frequencies, use the [live spectrum to capture them](https://justbeanie.github.io/tonewatch/guide/finding-frequencies/), or let [Discovered tones](https://justbeanie.github.io/tonewatch/guide/discovered-tones/) collect them for you.
 
-5. **Add an alert target** (MQTT, webhook, or Meshtastic) and use the tone set's **Test** button to check that alerts arrive.
+5. **Add an alert target** (phone, MQTT, webhook, or Meshtastic), tick it for your tone set under **Alert routing**, and use the tone set's **Test** button to check that alerts arrive.
+
+The [Get started guide](https://justbeanie.github.io/tonewatch/start/) explains each step.
 
 Using a scanner with a sound card, or an RTL-SDR dongle? Swap in [`compose.soundcard.yml`](docker/compose.soundcard.yml) or [`compose.rtlsdr.yml`](docker/compose.rtlsdr.yml); the [install guides](#install) explain the device setup.
 

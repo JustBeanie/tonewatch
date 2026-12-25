@@ -8,6 +8,7 @@ strict: true
 site_dir: site
 theme:
   name: beanie
+  custom_dir: overrides
   logo: assets/tower.svg
   favicon: assets/tower.svg
 extra_css:
@@ -37,23 +38,34 @@ exclude_docs: |
   benchmarks.md
 nav:
   - Home: index.md
+  - Get started: start.md
   - Install:
       - Docker: install/docker.md
       - Raspberry Pi: install/raspberry-pi.md
       - Home Assistant app: install/home-assistant-addon.md
       - Windows: windows.md
-  - Use ToneWatch:
+  - Detect pages:
       - Find tone frequencies: guide/finding-frequencies.md
       - Discovered tones: guide/discovered-tones.md
-      - Tune detection: guide/tuning.md
-      - Troubleshoot missed pages: guide/troubleshooting.md
       - Import tones.cfg: guide/importing-tones-cfg.md
-      - Listen live: guide/listen-live.md
-      - Agencies: guide/agencies.md
-      - Administration: guide/admin.md
+      - Tune detection: guide/tuning.md
+  - Send alerts:
+      - Phones, email and chat: guide/apprise.md
+      - Home Assistant: guide/home-assistant.md
+      - Webhooks: guide/webhooks.md
       - Meshtastic: guide/meshtastic.md
-      - Notify phones with Apprise: guide/apprise.md
-      - Quiet hours and alert routing: guide/alert-routing.md
+      - Quiet hours and routing: guide/alert-routing.md
+  - Do more with calls:
+      - Listen live: guide/listen-live.md
       - Transcribe calls: guide/transcription.md
-      - Archive calls to cloud storage: guide/archive.md
-  - Home Assistant: guide/home-assistant.md
+      - Archive to cloud storage: guide/archive.md
+      - Agencies: guide/agencies.md
+      - CAD incidents: guide/cad.md
+  - Administration: guide/admin.md
+  - Troubleshooting: guide/troubleshooting.md
+  - Glossary: glossary.md
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn

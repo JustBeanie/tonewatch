@@ -38,9 +38,10 @@ Assistant sidebar.
 ## Set up your first alert
 
 1. In ToneWatch, open **Sources** and add your radio feed.
-2. Open **Spectrum** to [find your tones](../guide/finding-frequencies.md), then
-   save them as a tone set.
-3. In Home Assistant, go to **Settings → Devices & services → MQTT** and look for
+2. [Find your tones](../guide/finding-frequencies.md) and save them as a tone set.
+3. Open **Alert routing**, tick the boxes for your tone set, and select **Save
+   matrix**. A new tone set alerts nobody until you do.
+4. In Home Assistant, go to **Settings → Devices & services → MQTT** and look for
    the ToneWatch device. It has an event for each tone set, the last call, and
    the health of each source.
 
