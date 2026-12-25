@@ -1,9 +1,22 @@
 ---
-template: home.html
 title: ToneWatch
 hide:
   - navigation
   - toc
+hero:
+  title: Tone<span>Watch</span>
+  text: <strong>Two-tone radio paging</strong> ToneWatch listens to your radio channel, records the dispatch after a page, and alerts your phone or Home Assistant.
+  size: [1942, 809]
+  layers: # docs/assets/alpine.css cuts out the ridges
+    - assets/ridges.webp
+    - assets/ridges.webp
+    - assets/ridges.webp
+    - assets/tower.webp
+  actions:
+    - label: Get started
+      url: start/
+    - label: Choose your install
+      url: "#choose-your-install"
 ---
 
 ![How ToneWatch works. Listen to a sound card, RTL-SDR, network stream or WAV file. Detect the tones you configure. Record the dispatch that follows. Send an alert.](assets/how-it-works.svg)

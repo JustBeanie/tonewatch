@@ -8,7 +8,6 @@ strict: true
 site_dir: site
 theme:
   name: beanie
-  custom_dir: overrides
   logo: assets/tower.svg
   favicon: assets/tower.svg
 extra_css:
@@ -17,6 +16,8 @@ plugins:
   - material/search
   - beanie:
       yarn: ember
+      card: assets/card.jpg
+      card_alt: A radio tower on a mountain ridge in front of a large orange sun
       # A two-tone page as a waveform: tone A, then a louder tone B.
       chart: |
         ...............o.o.o....

@@ -242,8 +242,8 @@ wheels = [
 
 [[package]]
 name = "beanie-docs-theme"
-version = "0.1.0"
-source = { git = "https://github.com/JustBeanie/beanie-docs-theme?tag=v0.1.0#aa5781f5cb46e8bb52bd61505d659085260fcfc0" }
+version = "0.2.0"
+source = { git = "https://github.com/JustBeanie/beanie-docs-theme?tag=v0.2.0#54a6daa5be0634624ac84844c5d61df09fe436ca" }
 dependencies = [
     { name = "mkdocs-material" },
 ]
@@ -1677,7 +1677,7 @@ dev = [
     { name = "types-pyyaml", specifier = ">=6.0.12.20260906" },
     { name = "yamllint", specifier = ">=1.35" },
 ]
-docs = [{ name = "beanie-docs-theme", git = "https://github.com/JustBeanie/beanie-docs-theme?tag=v0.1.0" }]
+docs = [{ name = "beanie-docs-theme", git = "https://github.com/JustBeanie/beanie-docs-theme?tag=v0.2.0" }]
 
 [[package]]
 name = "transitions"
