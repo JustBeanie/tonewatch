@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.7.1](https://github.com/JustBeanie/tonewatch/compare/v0.7.0...v0.7.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **alerts:** log alert and MQTT failures that were discarded ([#59](https://github.com/JustBeanie/tonewatch/issues/59)) ([0d9e0aa](https://github.com/JustBeanie/tonewatch/commit/0d9e0aa2a3d23fcadeb64e13e5042b578dcd0820))
+
+
+### Documentation
+
+* switch the docs site to the shared dark theme ([#53](https://github.com/JustBeanie/tonewatch/issues/53)) ([10e094f](https://github.com/JustBeanie/tonewatch/commit/10e094f6cd59c8456e2f81f5fb6bd5c76e7a8c0d))
+* use the shared docs theme's banner and buttons ([#58](https://github.com/JustBeanie/tonewatch/issues/58)) ([90f12bc](https://github.com/JustBeanie/tonewatch/commit/90f12bce2538224c894ab3ba3d350facd1d4f303))
+
 ## [0.7.0](https://github.com/JustBeanie/tonewatch/compare/v0.6.4...v0.7.0) (2026-12-19)
 
 
