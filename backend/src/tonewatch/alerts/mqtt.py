@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 import aiomqtt
 import httpx
 
+from tonewatch.admin.health import bounded_error
 from tonewatch.config.models import MqttTarget
 
 if TYPE_CHECKING:
@@ -158,6 +159,7 @@ class MqttPublisher:
         self.healthy = False
         self.health_reason = "not connected"
         self._unavailable_logged = False
+        self._logged_cause: tuple[str, str | None] | None = None
 
     @property
     def status(self) -> tuple[bool, str]:
@@ -347,6 +349,7 @@ class MqttPublisher:
     def _mark_healthy(self) -> None:
         self.healthy = True
         self.health_reason = "connected"
+        self._logged_cause = None
 
     def _mark_unhealthy(self, reason: str) -> None:
         self.healthy = False
@@ -448,8 +451,21 @@ class MqttPublisher:
                     self._unavailable_logged = True
                 await self._backoff(min(delay, 30.0), stop_event)
                 delay = min(delay * 2, 30.0)
-            except Exception:
+            except Exception as exc:
                 self._mark_unhealthy("mqtt connection unavailable")
+                # Log each new cause once, so a broker that stays down can't flood the log.
+                reason = bounded_error(exc)
+                cause = (type(exc).__name__, reason)
+                if cause != self._logged_cause:
+                    LOGGER.warning(
+                        "mqtt connection failed",
+                        extra={
+                            "target_id": self.target.id,
+                            "error_type": cause[0],
+                            "reason": reason,
+                        },
+                    )
+                    self._logged_cause = cause
                 self._set_connected(False)
                 await self._backoff(min(delay, 30.0), stop_event)
                 delay = min(delay * 2, 30.0)
