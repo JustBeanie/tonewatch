@@ -6,7 +6,6 @@ on:
   push:
     branches: [main]
     paths-ignore:
-      - "docs/pm/**"
       - "docs/decisions/**"
       - "PLAN.md"
       - "AGENTS.md"
@@ -15,7 +14,6 @@ on:
       - "THIRD_PARTY_NOTICES.md"
   pull_request:
     paths-ignore:
-      - "docs/pm/**"
       - "docs/decisions/**"
       - "PLAN.md"
       - "AGENTS.md"
@@ -185,8 +183,8 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with: {persist-credentials: false}
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
-      - run: uv run --project backend ruff check backend scripts docs/pm
-      - run: uv run --project backend ruff format --check backend scripts docs/pm
+      - run: uv run --project backend ruff check backend scripts
+      - run: uv run --project backend ruff format --check backend scripts
   typecheck:
     permissions: {contents: read}
     timeout-minutes: 10

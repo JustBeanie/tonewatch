@@ -30,7 +30,7 @@ dist/
 *.wav
 backend/tests/fixtures/private/
 # PM run logs (large JSONL event streams)
-docs/pm/runs/
+docs/pm/
 
 # PM-provisioned tool binaries for the Codex sandbox
 .tools/

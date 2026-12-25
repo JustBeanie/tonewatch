@@ -10,7 +10,7 @@ Instructions for autonomous coding agents working on this repo. The full spec is
    - commit secrets or real radio recordings
    - run `gh-bootstrap.sh`, push to GHCR, create repos, or publish releases
    - edit `PLAN.md` decisions; propose changes in `docs/decisions/NNNN-*.md` instead
-   - edit anything under `docs/pm/**` (briefs, carryover, reviews, ledger). Those are PM-owned. Report status only in your final message.
+   - commit anything under `docs/pm/`. It's a private checkout of the maintainer's notes, not part of this repo. Report status only in your final message.
    - delete, truncate or overwrite files your brief didn't ask you to touch, including user data under recordings or media roots and ignore files such as `.prettierignore`. Extend them; don't replace them.
    - "fix" a failing gate by weakening it: skipping or deselecting tests, rewriting lockfiles by hand, reformatting vendored upstream files, or widening a security policy such as a CSP
 6. **Updating the log.** When a task is done, tick it in `PROGRESS.md` with the PR link and one line of notes. When blocked, add a `BLOCKED:` line with the exact question, then move to the next unblocked task.
@@ -37,7 +37,7 @@ There is no remote yet, so the PR workflow is replaced by a PM review loop:
 
 - Engineers (Codex agents) **do not run `git commit`, `git branch`, `git checkout` or `git stash`**. Leave all changes in the working tree.
 - The PM (Claude) reviews the diff, runs `just check`, and commits one commit per task ID using the Conventional Commit title the PR would have had.
-- The brief you were given (`docs/pm/briefs/<milestone>.md`) lists exactly which task IDs are in scope. Do not start tasks outside it.
+- The brief you were given lists exactly which task IDs are in scope. Do not start tasks outside it.
 - Anything you'd put in a PR description goes in your final message: what changed per task ID, how you verified it, open risks, and any `BLOCKED:` questions.
 - CI can't run yet. Verify CI-only requirements locally where possible, and mark the rest `PENDING-CI` in `docs/PROGRESS.md` instead of ticking them.
 - Tool caches live in the usual user dirs (uv, pnpm, npm, pre-commit), which are writable. Don't install anything system-wide.
