@@ -60,7 +60,7 @@ docs = [
 ]
 
 [tool.uv.sources]
-beanie-docs-theme = { git = "https://github.com/JustBeanie/beanie-docs-theme", tag = "v0.1.0" }
+beanie-docs-theme = { git = "https://github.com/JustBeanie/beanie-docs-theme", tag = "v0.2.0" }
 
 [build-system]
 requires = ["hatchling"]

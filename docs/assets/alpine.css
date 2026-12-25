@@ -7,6 +7,7 @@
   --chalk-soft: #bfd1d9;
   --yarn: #ff952f;
   --yarn-light: #ffb469;
+  --ground: #031422;
   --md-default-bg-color--light: #07192499;
   --md-default-fg-color--lighter: #bfd1d966;
   --md-default-fg-color--lightest: #bfd1d924;
@@ -27,73 +28,32 @@
   height: 3px;
   background: linear-gradient(90deg, #f96514, #ffc075 22%, #164453 65%, var(--night));
 }
-.md-typeset .md-button { text-decoration: none; }
 .md-typeset td code { word-break: keep-all; overflow-wrap: normal; }
 
-/* Home page: a landscape in four planes that scroll at different speeds (layers.js). */
-.alpine {
-  position: relative;
-  isolation: isolate;
-  background: #031422;
-  border-bottom: 1px solid var(--seam);
+/* Home page. The ridges are one picture, cut along the ridge lines so that they scroll at different speeds. */
+.bn-banner {
+  --title-size: clamp(2.4rem, 6.4vw, 4.6rem);
+  --title-size-small: clamp(2.4rem, 6.4vw, 4.6rem);
 }
-.landscape {
-  position: absolute; inset: 0; z-index: -1; overflow: hidden;
-  pointer-events: none; container-type: size;
-}
-.scene {
-  position: absolute; top: 50%; left: 50%;
-  width: max(100cqw, 240.05cqh); aspect-ratio: 1942/809;
-  transform: translate(-50%, -50%);
-}
-.scene img { position: absolute; inset: 0; width: 100%; height: 100%; }
-.range { clip-path: url(#range); }
-.foothills { clip-path: url(#foothills); }
-.alpine-inner { padding: clamp(2rem, 6vw, 5rem) 1.2rem; }
-.alpine-copy { max-width: 45%; }
-.alpine h1 {
-  margin: 0;
-  color: var(--chalk);
-  font: 700 clamp(2.4rem, 6.4vw, 4.6rem)/1 "Bricolage Grotesque", system-ui, sans-serif;
-  letter-spacing: -.03em;
-}
-.alpine h1 span { color: var(--yarn); }
-.alpine-copy p { max-width: 35ch; margin: .9rem 0 1.5rem; font-size: .94rem; line-height: 1.5; }
-.alpine-copy .alpine-lead { margin: .5rem 0 0; color: var(--chalk); font-size: 1.25rem; font-weight: 700; }
-.alpine .md-button:not(.md-button--primary) { background: #071924da; border-color: #6a8695; }
-.alpine ~ .md-main .md-main__inner { margin-top: 0; }
-.alpine ~ .md-main .md-content__inner > h1 { display: none; }
-.alpine ~ .md-main .md-content__inner::before { display: none; }
-.alpine ~ .md-main .md-typeset p { max-width: 72ch; }
-.alpine ~ .md-main .md-typeset p:has(> img), .md-typeset .admonition > p.admonition-title, .alpine ~ .md-main .md-typeset p.admonition-title { max-width: none; }
-.alpine ~ .md-main .md-typeset p > img { width: 100%; }
-.alpine ~ .md-main .md-typeset__table { display: block; }
-.alpine ~ .md-main .md-typeset table:not([class]) { display: table; }
+.bn-banner p > strong { display: block; margin: -.4rem 0 .9rem; color: var(--chalk); font-size: 1.25rem; }
+.bn-banner .md-button:not(.md-button--primary, :hover, :focus) { border-color: #6a8695; }
+.bn-banner + .bn-knit { display: none; }
+.bn-scene img:nth-child(2) { clip-path: polygon(0% 72.435%,1.8538% 71.323%,2.4717% 70.334%,4.0165% 69.592%,5.2523% 69.963%,6.1792% 70.581%,8.033% 70.334%,8.9598% 70.581%,10.196% 71.57%,11.123% 71.817%,15.757% 69.839%,16.684% 69.345%,16.993% 68.85%,18.538% 69.468%,21.627% 69.592%,24.408% 67.244%,25.026% 67.244%,26.88% 66.255%,27.497% 65.513%,28.115% 65.142%,32.132% 59.951%,33.986% 58.591%,36.766% 55.377%,40.783% 49.938%,43.563% 47.713%,44.799% 46.354%,46.962% 45.983%,48.816% 42.645%,51.287% 38.937%,52.214% 42.892%,53.141% 42.151%,53.759% 41.162%,55.304% 37.701%,56.54% 35.352%,56.849% 35.352%,57.775% 37.083%,59.32% 38.443%,60.556% 37.948%,61.483% 36.836%,61.792% 36.712%,65.191% 41.904%,65.808% 42.274%,67.662% 42.151%,71.988% 47.095%,73.841% 48.331%,75.386% 46.354%,76.313% 44.747%,78.476% 42.151%,80.947% 40.049%,81.565% 39.431%,82.183% 38.319%,82.801% 37.577%,85.582% 35.352%,86.509% 34.24%,86.818% 34.116%,90.525% 36.836%,91.143% 36.218%,94.233% 31.768%,96.395% 27.812%,96.704% 27.689%,99.794% 29.79%,100% 29.79%,100% 100%,0% 100%); }
+.bn-scene img:nth-child(3) { clip-path: polygon(0% 76.143%,0.61792% 76.391%,0.92688% 76.143%,3.3986% 77.379%,3.7075% 77.75%,5.2523% 78.245%,8.2389% 75.649%,12.873% 74.907%,16.993% 74.66%,20.597% 71.693%,24.202% 67.614%,28.321% 64.895%,31.411% 61.434%,32.75% 61.063%,33.677% 60.569%,35.221% 61.187%,36.148% 61.063%,38.311% 62.052%,38.929% 62.794%,40.165% 63.041%,44.181% 66.255%,47.889% 68.603%,50.36% 69.839%,54.995% 73.424%,58.702% 74.784%,59.011% 74.536%,59.32% 74.66%,59.629% 74.289%,60.865% 74.289%,64.264% 75.278%,68.898% 71.323%,71.061% 71.199%,74.459% 72.435%,77.549% 70.334%,80.021% 69.221%,82.801% 69.221%,84.037% 68.85%,86.2% 66.749%,88.363% 65.019%,89.598% 63.041%,90.525% 62.052%,94.542% 59.951%,97.631% 57.478%,99.794% 56.366%,100% 56.366%,100% 100%,0% 100%); }
+.bn-banner ~ .md-main .md-main__inner { margin-top: 0; }
+.bn-banner ~ .md-main .md-content__inner::before { display: none; }
+.bn-banner ~ .md-main .md-typeset p { max-width: 72ch; }
+.bn-banner ~ .md-main .md-typeset p:has(> img), .md-typeset .admonition > p.admonition-title, .bn-banner ~ .md-main .md-typeset p.admonition-title { max-width: none; }
+.bn-banner ~ .md-main .md-typeset p > img { width: 100%; }
+.bn-banner ~ .md-main .md-typeset__table { display: block; }
+.bn-banner ~ .md-main .md-typeset table:not([class]) { display: table; }
 
-@media (min-width: 1550px) {
-  .alpine-inner { min-height: 31rem; display: flex; align-items: center; }
-}
-@media (max-width: 1050px) {
-  .scene { left: 54%; transform: translate(-54%, -50%); }
-  .alpine-copy { max-width: 49%; }
-  .alpine-copy p { font-size: .84rem; }
+@media (min-width: 801px) {
+  .bn-banner p { max-width: 35ch; font-size: .94rem; }
+  .bn-landscape::after { content: none; }
 }
 @media (max-width: 800px) {
-  .scene { width: 151%; left: 90%; top: auto; bottom: 0; transform: translateX(-90%); }
-  .sky { mask-image: linear-gradient(transparent, black 12%); }
-  .md-main { overflow-x: clip; }
-  .alpine-inner {
-    position: relative;
-    padding: 1.65rem 1rem calc(62vw + .7rem);
-    background: linear-gradient(#031422 0%, #031422 calc(100% - 62vw), transparent calc(100% - 44vw));
-  }
-  .alpine-copy { max-width: 100%; }
-  .alpine-copy p { max-width: 53ch; margin: .7rem 0 1rem; }
-  .alpine .md-button { padding: .5rem .7rem; font-size: .76rem; }
   /* The diagram's labels are too small when shrunk to a phone, so let it scroll sideways. */
-  .alpine ~ .md-main .md-typeset p:has(> img) { overflow-x: auto; }
-  .alpine ~ .md-main .md-typeset p > img { width: 40rem; max-width: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .scene img { transform: none !important; }
+  .bn-banner ~ .md-main .md-typeset p:has(> img) { overflow-x: auto; }
+  .bn-banner ~ .md-main .md-typeset p > img { width: 40rem; max-width: none; }
 }
