@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.2](https://github.com/JustBeanie/tonewatch/compare/v0.7.1...v0.7.2) (2026-12-27)
+
+
+### Performance Improvements
+
+* **dsp:** stop tone matching from slowing down with uptime ([#61](https://github.com/JustBeanie/tonewatch/issues/61)) ([e5fb0fe](https://github.com/JustBeanie/tonewatch/commit/e5fb0feb8995c70997786688a6e8a579c41c8893))
+
 ## [0.7.1](https://github.com/JustBeanie/tonewatch/compare/v0.7.0...v0.7.1) (2026-12-25)
 
 
