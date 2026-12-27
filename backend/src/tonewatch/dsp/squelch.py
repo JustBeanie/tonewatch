@@ -9,7 +9,9 @@ lookup are O(1) over the fixed [-120, 0] dBFS range.
 
 from __future__ import annotations
 
+from bisect import bisect_left
 from collections import deque
+from itertools import accumulate
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -57,6 +59,7 @@ class Squelch:
         self._quiet_since: float | None = None
         self._levels: deque[tuple[float, int]] = deque()
         self._histogram = [0] * 241
+        self._percentiles: tuple[float, float, float] | None = None
         self._first_time: float | None = None
         self._opened_at: float | None = None
         self._margin_steps = 0
@@ -144,20 +147,18 @@ class Squelch:
         return float(len(self._transitions))
 
     def percentiles(self) -> tuple[float, float, float] | tuple[None, None, None]:
-        """Return p10, p50 and p90 using the bounded histogram."""
+        """Return p10, p50 and p90 of the histogram, computed once per consumed level."""
         if not self._levels:
             return None, None, None
-        total = len(self._levels)
-        values: list[float] = []
-        for quantile in (0.1, 0.5, 0.9):
-            target = max(1, int(total * quantile))
-            cumulative = 0
-            for candidate_bin, count in enumerate(self._histogram):
-                cumulative += count
-                if cumulative >= target:
-                    values.append(candidate_bin / 2 - 120)
-                    break
-        return values[0], values[1], values[2]
+        if self._percentiles is None:
+            total = len(self._levels)
+            cumulative = list(accumulate(self._histogram))
+            p10, p50, p90 = (
+                bisect_left(cumulative, max(1, int(total * quantile))) / 2 - 120
+                for quantile in (0.1, 0.5, 0.9)
+            )
+            self._percentiles = p10, p50, p90
+        return self._percentiles
 
     def feed(self, level_dbfs: float, stream_time_s: float) -> tuple[bool, bool]:  # noqa: PLR0915 -- state-machine branches are intentionally explicit
         """Consume one level and return ``(open, changed)``."""
@@ -168,6 +169,7 @@ class Squelch:
         level_bin = max(0, min(240, round((level_dbfs + 120) * 2)))
         self._levels.append((stream_time_s, level_bin))
         self._histogram[level_bin] += 1
+        self._percentiles = None
         cutoff = stream_time_s - self.window_s
         while self._levels and self._levels[0][0] < cutoff:
             _, old_bin = self._levels.popleft()
