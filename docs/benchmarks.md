@@ -30,6 +30,27 @@ The target is 20x realtime. The first M2 run measured a non-tonal stream only
 (469 ms, 1,278x); PM review replaced it with this realistic mix, which costs
 about 2% more. Raspberry Pi 4/5 numbers are still to be recorded by hand.
 
+## Live cost over uptime
+
+The benchmark above feeds ten minutes of audio in one call, so the matcher runs once.
+A live channel feeds it every chunk for days. Until 2026-12-27 the matcher rechecked
+every segment heard since the channel started, for every tone set, on every chunk, so
+a long-running channel fell behind live audio. It now checks only the segments that
+changed and drops the ones no sequence can still reach.
+
+Median time to process one 100 ms chunk, measured on the same i9-9900K:
+
+| Tone sets | Page every | Uptime | Before | After |
+| ---: | ---: | ---: | ---: | ---: |
+| 20 | 5 min | 0 h | 0.21 ms | 0.16 ms |
+| 20 | 5 min | 24 h | 37.7 ms | 0.17 ms |
+| 20 | 5 min | 7 days | 1,121 ms | 0.15 ms |
+| 200 | 30 s | 1 h | 56.5 ms | 0.16 ms |
+| 200 | 30 s | 24 h | 11,667 ms | 0.15 ms |
+
+A chunk must finish in under 100 ms to keep up. `test_live_chunk_after_a_day_of_uptime`
+in `just bench` covers this case.
+
 ## `analyze --json` schema
 
 `tonewatch analyze FILE.wav --config config.yaml --json` emits one stable JSON
